@@ -29,8 +29,8 @@
       icon: 'server',
       items: {
         'cn-shanghai': {name: 'Shanghai Core', tag: 'Ingress · CrowdSec'},
-        'us-primary': {name: 'US Primary', tag: 'Origin · CrowdSec'},
-        'us-premium': {name: 'US Premium', tag: 'Origin · CrowdSec'}
+        'us-1': {name: 'US 1', tag: 'Primary · CrowdSec'},
+        'us-2': {name: 'US 2', tag: 'Backup · CrowdSec'}
       }
     },
     services: {
@@ -359,7 +359,7 @@
     const overallState = currentState === 'operational' && overviewSummary.hasDown ? 'degraded' : currentState;
     banner(overallState, expired
       ? 'Results are missing or older than 2 hours and 5 minutes. Check actual connectivity in your client.'
-      : 'Sanitized checks from Shanghai. Public apps, servers, tunnels, CrowdSec defense, and Cloudflare edge reachability.');
+      : 'Live checks from Shanghai covering public apps, servers, tunnels, CrowdSec defense, and Cloudflare edge reachability.');
     if ($('available')) $('available').textContent = reachableSlots;
     if ($('failed')) $('failed').textContent = unreachableSlots;
     if ($('unknown')) $('unknown').textContent = skippedSlots;

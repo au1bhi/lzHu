@@ -31,8 +31,8 @@
       icon: 'server',
       items: {
         'cn-shanghai': {name: '上海核心节点', tag: '入口 · CrowdSec'},
-        'us-primary': {name: '美国主节点', tag: '源站 · CrowdSec'},
-        'us-premium': {name: '美国优选节点', tag: '源站 · CrowdSec'}
+        'us-1': {name: 'US 1', tag: '主节点 · CrowdSec'},
+        'us-2': {name: 'US 2', tag: '备节点 · CrowdSec'}
       }
     },
     services: {
@@ -240,7 +240,7 @@
       const titleBox = el('div');
       const titleRow = el('div', undefined, 'ns-shield__title');
       titleRow.append(el('span', 'CrowdSec 主动防御'), pill(secState));
-      titleBox.append(titleRow, el('p', '全节点行为识别与社区威胁情报联动拦截（已脱敏）', 'ns-shield__sub'));
+      titleBox.append(titleRow, el('p', '全节点行为识别与社区威胁情报联动拦截', 'ns-shield__sub'));
       brand.append(svgIcon('shield', 'ns-shield__icon'), titleBox);
 
       const chips = el('div', undefined, 'ns-shield__chips');
@@ -361,7 +361,7 @@
     const overallState = currentState === 'operational' && overviewSummary.hasDown ? 'degraded' : currentState;
     banner(overallState, expired
       ? '检测数据缺失或超过 2 小时 5 分钟，请以客户端的实际连接为准。'
-      : '依据上海监测点的脱敏巡检结果：涵盖公开应用、服务器节点、隧道服务、CrowdSec 防护与 Cloudflare 边缘。');
+      : '依据上海监测点的实时巡检结果：涵盖公开应用、服务器节点、隧道服务、CrowdSec 防护与 Cloudflare 边缘。');
     if ($('available')) $('available').textContent = reachableSlots;
     if ($('failed')) $('failed').textContent = unreachableSlots;
     if ($('unknown')) $('unknown').textContent = skippedSlots;
