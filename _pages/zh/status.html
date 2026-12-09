@@ -6,8 +6,8 @@ permalink: /zh/status/
 lang: zh
 translation: /status/
 wide: true
-excerpt: "Cloudflare 边缘节点的实时可达性与最近 7 天检测历史。"
-lead: "从上海探测 Cloudflare 边缘可达性，只要至少一条探测路径成功即视为正常。"
+excerpt: "公开站点、服务器节点、加密隧道服务、CrowdSec 主动防护及 Cloudflare 边缘可达性的实时状态。"
+lead: "一站式查看公开站点、服务器节点、MCP 与隧道工具、CrowdSec 防护及 Cloudflare 边缘可达性；全程脱敏，不暴露任何源站 IP 与私密地址。"
 ---
 
 <link rel="stylesheet" href="{{ '/assets/css/network-status.css' | relative_url }}?v={{ site.time | date: '%s' }}">
@@ -15,7 +15,7 @@ lead: "从上海探测 Cloudflare 边缘可达性，只要至少一条探测路�
   <section class="ns-hero">
     <div id="ns-banner" class="ns-banner unknown" aria-live="polite">
       <span class="ns-orb" aria-hidden="true"><i></i></span>
-      <div><h2 id="ns-headline">正在读取监测数据</h2><p id="ns-note">获取 Cloudflare 边缘的最新探测结果。</p></div>
+      <div><h2 id="ns-headline">正在读取监测数据</h2><p id="ns-note">获取全站服务、节点与 Cloudflare 边缘的最新探测结果。</p></div>
     </div>
     <div class="ns-hero__figure">
       <strong id="ns-uptime">—</strong>
@@ -23,15 +23,18 @@ lead: "从上海探测 Cloudflare 边缘可达性，只要至少一条探测路�
     </div>
     <div class="ns-hero__nodes">
       <div class="ns-split" id="ns-split" aria-hidden="true"><i class="operational"></i><i class="down"></i><i class="unknown"></i></div>
-      <div class="ns-stats" aria-label="最近 7 天探测区间概况">
-        <div class="operational"><span>Accept</span><strong id="ns-available">—</strong></div>
-        <div class="down"><span>Time Limit Exceed</span><strong id="ns-failed">—</strong></div>
-        <div><span>Skipped</span><strong id="ns-unknown">—</strong></div>
+      <div class="ns-stats" aria-label="服务与最近 7 天探测概况">
+        <div class="operational"><span>Accept (7 天)</span><strong id="ns-available">—</strong></div>
+        <div class="down"><span>Time Limit Exceed (7 天)</span><strong id="ns-failed">—</strong></div>
+        <div class="operational"><span>在线服务</span><strong id="ns-services-online">—</strong></div>
         <div class="latency"><span>最低可达延迟</span><strong id="ns-latency">—</strong></div>
       </div>
     </div>
     <div class="ns-meta"><span id="ns-updated">等待首次检测</span><span id="ns-next"></span><span id="ns-connection" role="status">更新中…</span><button id="ns-refresh" class="ns-button" type="button">{% include icon.html name="refresh" %} 刷新状态</button></div>
   </section>
+  <div class="ns-section-top"><h2>服务、节点与安全总览</h2><span id="ns-overview-updated" class="ns-section-meta"></span></div>
+  <div id="ns-matrix" class="ns-matrix" aria-live="polite"><p class="ns-empty">正在读取服务巡检结果…</p></div>
+  <div id="ns-shield" class="ns-shield" hidden></div>
   <div class="ns-section-top"><h2>Cloudflare 边缘可达性</h2></div>
   <div id="ns-components"><p class="ns-empty">等待监测结果。</p></div>
   <div class="ns-legend"><span><i class="ns-swatch operational"></i>Accept</span><span><i class="ns-swatch down"></i>Time Limit Exceed</span><span><i class="ns-swatch unknown"></i>Skipped</span><span><i class="ns-swatch monitor-error"></i>监控任务异常</span></div>
@@ -39,7 +42,7 @@ lead: "从上海探测 Cloudflare 边缘可达性，只要至少一条探测路�
   <p id="ns-history-detail" class="ns-sr-only" aria-live="polite">悬停或点击历史柱，查看该两小时区间的检测结果（最近 7 天，共 84 格）。</p>
   <div class="ns-bottom">
     <section><div class="ns-section-top"><h2>最近 7 天状态变化</h2></div><p class="ns-caption">记录最近 7 天 Cloudflare 边缘可达性的状态切换。事件时间采用北京时间。</p><div id="ns-events" class="ns-panel"><p class="ns-empty">等待首次检测。</p></div></section>
-    <aside><div class="ns-section-top"><h2>关于监测</h2></div><div class="ns-panel ns-about"><p>监测范围：Cloudflare 边缘可达性，不区分 IPv4 / IPv6 与具体入口地址；只要至少一条探测路径成功连接 HTTPS 测试目标，即判定为可达。</p><p>监测位置：阿里云上海。</p><p id="ns-latency-mode">正在读取本轮延迟的测速模式。</p><p>服务器每两小时探测一次；超过 2 小时 5 分钟的检测结果会失效。页面刷新只读取最近一次探测结果，不触发额外探测。各地运营商、客户端和目标网站的体验可能不同。</p><p>历史展示最近 7 天的 84 个两小时区间，以区间内是否至少有一条边缘路径探测成功显示状态。可达率按有效探测区间计算，不代表 SLA。灰色表示尚未检测或没有有效记录，条纹灰色表示监控任务异常；点击历史柱可查看具体说明。</p><p>状态采用判题风格：Accept 表示至少一条边缘路径可达，Time Limit Exceed 表示全部探测失败（包括超时或连接错误），Skipped 表示无记录或结果过期。</p><p id="ns-record-start">历史从启用监测后开始积累。</p></div></aside>
+    <aside><div class="ns-section-top"><h2>关于监测</h2></div><div class="ns-panel ns-about"><p>监测范围：公开站点、服务器节点、MCP/AI/IDE 隧道服务、CrowdSec 防护摘要与 Cloudflare 边缘可达性。页面全程脱敏，不公开任何 IP、端口、私密域名或凭据。</p><p>监测位置：阿里云上海。服务与节点巡检每 5 分钟运行一次（15 分钟过期）；Cloudflare 边缘探测每 2 小时运行一次（2 小时 5 分钟过期）。</p><p id="ns-latency-mode">正在读取本轮延迟的测速模式。</p><p>页面刷新只读取最近一次探测结果，不触发额外探测。各地运营商、客户端和目标网站的体验可能不同。</p><p>历史展示最近 7 天的 84 个两小时区间，以区间内是否至少有一条边缘路径探测成功显示状态。可达率按有效探测区间计算，不代表 SLA。灰色表示尚未检测或没有有效记录，条纹灰色表示监控任务异常；点击历史柱可查看具体说明。</p><p>状态采用判题风格：Accept 表示服务正常/边缘可达，Partial 表示边缘可达但部分服务离线，Time Limit Exceed 表示不可达/失败，Skipped 表示无记录或结果过期。</p><p id="ns-record-start">历史从启用监测后开始积累。</p></div></aside>
   </div>
   <noscript><p class="ns-empty">请启用 JavaScript 查看实时状态。</p></noscript>
 </div>

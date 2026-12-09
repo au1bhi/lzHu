@@ -82,7 +82,7 @@ The site is designed for GitHub Pages. Push the verified `master` branch to the 
 
 ## Network Status
 
-`/status/`（中文 `/zh/status/`）展示从上海探测的 Cloudflare 边缘实时可达性、7 天探测历史（84 格，每格两小时）以及边缘可达状态变化。页面不区分 IPv4 / IPv6 与具体入口地址，只要至少一条探测路径成功连接 HTTPS 测试目标即判定为可达（`Accept`）；仅当所有探测路径均失败时判定为 `Time Limit Exceed`；无有效记录或结果超过 2 小时 5 分钟判定为 `Skipped`。历史色块区分可达、全部失败、等待本轮检测、无记录和监控任务异常；任务异常使用灰色条纹，保存可确认的异常时间及失败环节。数据来自上海监测点，不代表每个用户所在地的连接体验。
+`/status/`（中文 `/zh/status/`）一站式展示公开站点（`au1bhi.com`、`notellm.au1bhi.com`、`judge.au1bhi.com`）、服务器节点（上海核心、美国主节点、美国优选节点）、加密隧道与工具服务（MCP、AI 聚合网关、远程开发环境）、CrowdSec 主动防御汇总以及 Cloudflare 边缘 7 天探测历史（84 格，每格两小时）。页面全程脱敏，不公开任何源站 IP、端口、私密域名或密钥；仅公开站点展示可点击外链。Cloudflare 边缘探测不区分 IPv4 / IPv6 与具体入口地址，只要至少一条探测路径成功连接 HTTPS 测试目标即判定为 `Accept`；服务与节点巡检每 5 分钟执行一次，Cloudflare 边缘探测每 2 小时执行一次。
 
 页面读取 `https://notellm.au1bhi.com/network-status/ip-data` 的公开脱敏数据并在前端聚合，无需前端密钥。该服务已允许本站域名及 `http://127.0.0.1:4000` / `http://localhost:4000` 的跨域读取。刷新失败会提示重试；服务器每两小时探测一次，页面刷新只同步保存的结果；超过两小时五分钟的数据不再显示为可用。页面资源在 `assets/css/network-status.css` 和 `assets/js/network-status.js`（中文版 `assets/js/network-status-zh.js`），共享展示层 `assets/js/network-status-ui.js`，入口在 `_pages/status.html` 与 `_pages/zh/status.html`。
 

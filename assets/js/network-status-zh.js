@@ -7,8 +7,45 @@
   const $ = id => document.getElementById('ns-' + id);
   const historySlots = 84;
   const groupTitle = 'Cloudflare 边缘节点';
+  const allowedHref = /^https:\/\/(au1bhi\.com|notellm\.au1bhi\.com|judge\.au1bhi\.com)$/;
   const labels = {operational: 'Accept', degraded: 'Partial', down: 'Time Limit Exceed', unknown: 'Skipped', stale: 'Skipped'};
-  const meanings = {operational: '至少一条 Cloudflare 边缘探测路径成功', down: '所有 Cloudflare 边缘探测均失败（可能超时或连接错误）', unknown: '无有效检测记录', stale: '检测数据已过期'};
+  const meanings = {
+    operational: '运行正常 / 可达',
+    degraded: 'Cloudflare 边缘可达，部分服务离线',
+    down: '离线或不可达',
+    unknown: '无有效检测记录',
+    stale: '检测数据已过期'
+  };
+  const overviewCatalog = {
+    'public-web': {
+      title: '公开站点与应用',
+      icon: 'globe',
+      items: {
+        site: {name: 'au1bhi.com', tag: '个人主页与简历'},
+        notellm: {name: 'NoteLLM', tag: '学习问答系统'},
+        domjudge: {name: 'DOMjudge', tag: '在线评测平台'}
+      }
+    },
+    servers: {
+      title: '服务器节点',
+      icon: 'server',
+      items: {
+        'cn-shanghai': {name: '上海核心节点', tag: '入口 · CrowdSec'},
+        'us-primary': {name: '美国主节点', tag: '源站 · CrowdSec'},
+        'us-premium': {name: '美国优选节点', tag: '源站 · CrowdSec'}
+      }
+    },
+    services: {
+      title: '隧道与工具服务',
+      icon: 'plug',
+      items: {
+        mcp: {name: 'MCP 服务', tag: '加密隧道'},
+        'ai-gateway': {name: 'AI 聚合网关', tag: '模型聚合'},
+        'remote-ide': {name: '远程开发环境', tag: '加密隧道'}
+      }
+    }
+  };
+  const svgNS = 'http://www.w3.org/2000/svg';
   let latest = null;
   let busy = false;
   let eventLimit = 20;
@@ -19,8 +56,32 @@
     if (cls) node.className = cls;
     return node;
   }
+  function svgIcon(kind, cls) {
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    if (cls) svg.setAttribute('class', cls);
+    const paths = {
+      globe: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z', 'M2 12h20', 'M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z'],
+      server: ['M3 4h18v6H3z', 'M3 14h18v6H3z', 'M7 7h.01', 'M7 17h.01'],
+      plug: ['M12 22v-5', 'M9 8V2', 'M15 8V2', 'M18 8v5a6 6 0 0 1-12 0V8h12z'],
+      shield: ['M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', 'm9 12 2 2 4-4'],
+      arrow: ['M7 17 17 7', 'M8.5 7H17v8.5']
+    }[kind] || [];
+    for (const d of paths) {
+      const p = document.createElementNS(svgNS, 'path');
+      p.setAttribute('d', d);
+      svg.append(p);
+    }
+    return svg;
+  }
   function pill(state) {
-    const shown = state === 'operational' || state === 'down' ? state : 'unknown';
+    const shown = state === 'operational' || state === 'down' || state === 'degraded' ? state : 'unknown';
     const node = el('span', labels[state] || labels.unknown, 'ns-pill ' + shown);
     node.title = meanings[state] || meanings.unknown;
     node.setAttribute('aria-label', (labels[state] || labels.unknown) + '：' + node.title);
@@ -44,9 +105,15 @@
   }
   function stale() { return !Number.isFinite(latest?.checkedAt) || Date.now() - latest.checkedAt >= 7500000 || latest.checkedAt > Date.now() + 30000; }
   function banner(state, note) {
-    const shown = state === 'operational' || state === 'down' ? state : 'unknown';
+    const shown = ['operational', 'degraded', 'down'].includes(state) ? state : 'unknown';
     $('banner').className = 'ns-banner ' + shown;
-    $('headline').textContent = shown === 'operational' ? 'Accept · Cloudflare 边缘可达' : shown === 'down' ? 'Time Limit Exceed · Cloudflare 边缘不可达' : 'Skipped · 暂无有效检测数据';
+    $('headline').textContent = shown === 'operational'
+      ? 'Accept · 全站服务与 Cloudflare 边缘运行正常'
+      : shown === 'degraded'
+        ? 'Partial · Cloudflare 边缘可达，部分服务离线'
+        : shown === 'down'
+          ? 'Time Limit Exceed · Cloudflare 边缘不可达'
+          : 'Skipped · 暂无有效检测数据';
     $('note').textContent = note;
   }
   function aggregate(groups, expired) {
@@ -80,6 +147,116 @@
     const unreachableSlots = mergedHistory.filter(s => s.state === 'down').length;
     const skippedSlots = mergedHistory.length - reachableSlots - unreachableSlots;
     return {currentState, bestLatencyMs, mergedHistory, reachableSlots, unreachableSlots, skippedSlots};
+  }
+  function renderOverview(overview) {
+    const matrix = $('matrix');
+    const shield = $('shield');
+    const onlineEl = $('services-online');
+    const updatedEl = $('overview-updated');
+    if (!matrix || !shield) return;
+    matrix.replaceChildren();
+    shield.replaceChildren();
+    shield.hidden = true;
+    if (!overview || overview.version !== 1 || !Array.isArray(overview.groups)) {
+      matrix.append(el('p', '服务总览数据暂未就绪。', 'ns-empty'));
+      if (onlineEl) onlineEl.textContent = '—';
+      if (updatedEl) updatedEl.textContent = '';
+      return {hasDown: false, online: 0, total: 0};
+    }
+
+    const freshnessMs = (Number.isFinite(overview.freshnessSeconds) ? overview.freshnessSeconds : 900) * 1000;
+    const isStale = !Number.isFinite(overview.checkedAt) || Date.now() - overview.checkedAt >= freshnessMs || overview.checkedAt > Date.now() + 30000;
+    if (updatedEl) {
+      updatedEl.textContent = Number.isFinite(overview.checkedAt)
+        ? (isStale ? '已过期 · ' : '巡检于 ') + date(overview.checkedAt) + '（北京时间）'
+        : '';
+    }
+
+    let total = 0;
+    let online = 0;
+    let hasDown = false;
+
+    for (const grp of overview.groups) {
+      const cat = overviewCatalog[grp.id];
+      if (!cat || !Array.isArray(grp.items)) continue;
+      const card = el('section', undefined, 'ns-card');
+      const head = el('div', undefined, 'ns-card__head');
+      const titleWrap = el('div', undefined, 'ns-card__title');
+      titleWrap.append(svgIcon(cat.icon, 'ns-card__icon'), el('h3', cat.title));
+
+      let grpOnline = 0;
+      let grpDown = 0;
+      const list = el('div', undefined, 'ns-card__list');
+
+      for (const item of grp.items) {
+        const meta = cat.items[item.id];
+        if (!meta) continue;
+        total++;
+        const st = isStale ? 'stale' : (item.state === 'operational' || item.state === 'down' ? item.state : 'unknown');
+        if (st === 'operational') { online++; grpOnline++; }
+        if (st === 'down') { hasDown = true; grpDown++; }
+
+        const row = el('div', undefined, 'ns-service-row ' + (st === 'stale' ? 'unknown' : st));
+        const main = el('div', undefined, 'ns-service-main');
+        main.append(el('span', undefined, 'ns-dot'));
+        const textWrap = el('div', undefined, 'ns-service-text');
+        if (typeof item.href === 'string' && allowedHref.test(item.href)) {
+          const link = el('a', meta.name, 'ns-service-name ns-service-link');
+          link.href = item.href;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.append(svgIcon('arrow'));
+          textWrap.append(link);
+        } else {
+          textWrap.append(el('span', meta.name, 'ns-service-name'));
+        }
+        if (meta.tag) textWrap.append(el('span', meta.tag, 'ns-service-tag'));
+        main.append(textWrap);
+
+        const right = el('div', undefined, 'ns-service-meta');
+        const latencyText = st === 'operational' && Number.isFinite(item.latencyMs) ? item.latencyMs + ' ms' : '—';
+        right.append(el('span', latencyText, 'ns-service-latency'), pill(st));
+        row.append(main, right);
+        list.append(row);
+      }
+
+      const grpState = isStale ? 'unknown' : grpDown ? (grpOnline ? 'degraded' : 'down') : 'operational';
+      const countBadge = el('span', grpOnline + ' / ' + grp.items.length, 'ns-card__count ' + grpState);
+      head.append(titleWrap, countBadge);
+      card.append(head, list);
+      matrix.append(card);
+    }
+
+    if (onlineEl) onlineEl.textContent = total ? online + ' / ' + total : '—';
+
+    const sec = overview.security;
+    if (sec && typeof sec === 'object') {
+      const secState = isStale ? 'stale' : (sec.state === 'operational' || sec.state === 'down' ? sec.state : 'unknown');
+      if (secState === 'down') hasDown = true;
+      shield.className = 'ns-shield ' + (secState === 'stale' ? 'unknown' : secState);
+      shield.hidden = false;
+
+      const brand = el('div', undefined, 'ns-shield__brand');
+      const titleBox = el('div');
+      const titleRow = el('div', undefined, 'ns-shield__title');
+      titleRow.append(el('span', 'CrowdSec 主动防御'), pill(secState));
+      titleBox.append(titleRow, el('p', '全节点行为识别与社区威胁情报联动拦截（已脱敏）', 'ns-shield__sub'));
+      brand.append(svgIcon('shield', 'ns-shield__icon'), titleBox);
+
+      const chips = el('div', undefined, 'ns-shield__chips');
+      const makeChip = (label, val) => {
+        const c = el('span', undefined, 'ns-chip');
+        c.append(el('span', label), el('strong', val));
+        return c;
+      };
+      if (typeof sec.bouncer === 'string') chips.append(makeChip('防火墙引擎', sec.bouncer));
+      if (Number.isFinite(sec.protectedNodes)) chips.append(makeChip('受保护节点', sec.protectedNodes + ' 台'));
+      if (Number.isFinite(sec.blocklistSize)) chips.append(makeChip('威胁情报黑名单', sec.blocklistSize.toLocaleString('en-US') + '+ IP'));
+      if (Number.isFinite(sec.recentAlerts)) chips.append(makeChip('24h 本地告警', String(sec.recentAlerts)));
+      shield.append(brand, chips);
+    }
+
+    return {hasDown, online, total};
   }
   function deriveEvents(mergedHistory) {
     const events = [];
@@ -133,6 +310,7 @@
     const groups = activeComponents(latest);
     const {currentState, bestLatencyMs, mergedHistory, reachableSlots, unreachableSlots, skippedSlots} = aggregate(groups, expired);
     const measured = reachableSlots + unreachableSlots;
+    const overviewSummary = renderOverview(latest.overview);
 
     $('components').replaceChildren();
     const section = el('section', undefined, 'ns-component'); section.dataset.group = 'cloudflare-edge';
@@ -180,16 +358,17 @@
     section.append(head);
     $('components').append(section);
 
-    banner(currentState, expired
+    const overallState = currentState === 'operational' && overviewSummary.hasDown ? 'degraded' : currentState;
+    banner(overallState, expired
       ? '检测数据缺失或超过 2 小时 5 分钟，请以客户端的实际连接为准。'
-      : '依据上海监测点的探测结果，只要至少一条 Cloudflare 边缘路径连通即判定为可达。');
-    $('available').textContent = reachableSlots;
-    $('failed').textContent = unreachableSlots;
-    $('unknown').textContent = skippedSlots;
+      : '依据上海监测点的脱敏巡检结果：涵盖公开应用、服务器节点、隧道服务、CrowdSec 防护与 Cloudflare 边缘。');
+    if ($('available')) $('available').textContent = reachableSlots;
+    if ($('failed')) $('failed').textContent = unreachableSlots;
+    if ($('unknown')) $('unknown').textContent = skippedSlots;
     $('latency-mode').textContent = latest.latencyMode === 'unified'
-      ? '延迟取上海监测点可达路径中的最低值，使用 Clash/Mihomo URL Test 统一延迟模式（目标 gstatic HTTPS 204；同一连接第二次请求计时，失败时可能回退至首次请求）。与本地客户端体验可能不同。'
+      ? 'Cloudflare 边缘延迟取上海监测点可达路径中的最低值，使用 Clash/Mihomo URL Test 统一延迟模式（目标 gstatic HTTPS 204；同一连接第二次请求计时，失败时可能回退至首次请求）。与本地客户端体验可能不同。'
       : '当前检测结果尚未确认使用统一延迟；请等待下一轮检测。延迟来自上海监测点，与本地客户端可能不同。';
-    $('updated').textContent = Number.isFinite(latest.checkedAt) ? '最近检测 ' + date(latest.checkedAt) + '（北京时间）' : '等待首次检测';
+    $('updated').textContent = Number.isFinite(latest.checkedAt) ? '最近边缘探测 ' + date(latest.checkedAt) + '（北京时间）' : '等待首次检测';
     renderEvents(mergedHistory);
     document.dispatchEvent(new CustomEvent('ns:render', {
       detail: {
@@ -214,11 +393,11 @@
       if (!response.ok) throw new Error('Unavailable');
       const data = await response.json();
       if (!valid(data)) throw new Error('Invalid status');
-      latest = data; render(); $('connection').textContent = '每两小时探测 · 自动同步结果';
+      latest = data; render(); $('connection').textContent = '服务每 5 分钟巡检 · 边缘每 2 小时探测';
     } catch {
       $('connection').textContent = '更新失败，稍后自动重试';
       if (latest) render();
-      if (!latest || stale()) banner('unknown', '监测服务暂时无法访问，此状态不代表 Cloudflare 边缘不可达。');
+      if (!latest || stale()) banner('unknown', '监测服务暂时无法访问，此状态不代表业务或 Cloudflare 边缘不可达。');
     } finally { clearTimeout(timer); busy = false; $('refresh').disabled = false; }
   }
   $('refresh').addEventListener('click', refresh);
