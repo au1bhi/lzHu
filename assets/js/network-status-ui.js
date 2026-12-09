@@ -26,7 +26,7 @@
     if (parts.length === 0) return;
     tip.replaceChildren();
     const head = document.createElement('strong');
-    head.className = 'ns-tip__state ' + ['operational', 'degraded', 'down'].find((state) => bar.classList.contains(state));
+    head.className = 'ns-tip__state ' + (['operational', 'degraded', 'down'].find((state) => bar.classList.contains(state)) || 'unknown');
     head.textContent = parts[0];
     tip.append(head);
     for (const part of parts.slice(1)) {
@@ -109,23 +109,17 @@
   let firstRender = true;
 
   document.addEventListener('ns:render', (event) => {
-    const { groups, expired, available, failed, unknown } = event.detail;
+    const { groups, expired, available, failed, unknown, bestLatencyMs } = event.detail;
     nextCheckAt = event.detail.nextCheckAt;
     updateCountdown();
 
     /* Headline figures */
     let samples = 0, passed = 0;
-    const delays = [];
     for (const group of groups) {
       for (const slot of group.probeHistory) {
         if (slot.samples > 0 && Number.isFinite(slot.availability)) {
           samples += slot.samples;
           passed += (slot.availability / 100) * slot.samples;
-        }
-      }
-      if (!expired) {
-        for (const node of group.nodes) {
-          if (node.state === 'operational' && Number.isFinite(node.delayMs)) delays.push(node.delayMs);
         }
       }
     }
@@ -137,8 +131,10 @@
     } else {
       uptime.textContent = '—';
     }
-    delays.sort((a, b) => a - b);
-    $('median').textContent = delays.length > 0 ? `${delays[Math.floor((delays.length - 1) / 2)]} ms` : '—';
+    const latencyNode = $('latency') || $('median');
+    if (latencyNode) {
+      latencyNode.textContent = !expired && Number.isFinite(bestLatencyMs) ? `${bestLatencyMs} ms` : '—';
+    }
 
     const total = available + failed + unknown;
     const split = $('split');
@@ -197,17 +193,9 @@
         figure.className = 'ns-route-uptime';
         const value = (routePassed / routeSamples) * 100;
         figure.textContent = `${value.toFixed(value === 100 ? 0 : 2)}%`;
-        figure.title = L('Availability over the last 7 days', '最近 7 天可用率');
+        figure.title = L('Reachability over the last 7 days', '最近 7 天边缘可达率');
         title.insertBefore(figure, title.lastElementChild);
       }
-
-      // Latency meters, relative to the slowest node on the route.
-      const cells = Array.from(section.querySelectorAll('.ns-node-latency'));
-      const values = cells.map((cell) => parseFloat(cell.textContent));
-      const slowest = Math.max(...values.filter(Number.isFinite), 1);
-      cells.forEach((cell, index) => {
-        if (Number.isFinite(values[index])) cell.style.setProperty('--meter', `${Math.max(6, (values[index] / slowest) * 100)}%`);
-      });
     }
 
     if (firstRender) {
