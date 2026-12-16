@@ -209,6 +209,116 @@
   display: none;
 }
 
+.edge-card__title-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.45rem 0.85rem;
+}
+
+.edge-copy-btn {
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.16));
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink-soft, #57534e);
+  font-family: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.edge-copy-btn:hover {
+  border-color: var(--brass, #9a7b4f);
+  color: var(--ink, #1c1917);
+}
+
+.edge-verdicts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.85rem;
+}
+
+.edge-pill {
+  display: inline-block;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.14));
+  color: var(--ink, #1c1917);
+  background: var(--bg, #fff);
+}
+
+.edge-pill.is-ok {
+  border-color: rgba(22, 163, 74, 0.35);
+  color: #15803d;
+  background: rgba(22, 163, 74, 0.08);
+}
+
+.edge-pill.is-warn {
+  border-color: rgba(217, 119, 6, 0.4);
+  color: #b45309;
+  background: rgba(245, 158, 11, 0.1);
+}
+
+.edge-pill.is-info {
+  border-color: rgba(154, 123, 79, 0.4);
+  color: var(--brass, #9a7b4f);
+  background: rgba(154, 123, 79, 0.08);
+}
+
+.edge-subhead {
+  margin: 0.95rem 0 0.5rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--rule, rgba(0, 0, 0, 0.08));
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ink-soft, #57534e);
+}
+
+.edge-exits-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+}
+
+.edge-exit-box {
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.1));
+  border-radius: 5px;
+  background: var(--bg, #fff);
+}
+
+.edge-exit-box__label {
+  display: block;
+  font-size: 0.76rem;
+  color: var(--ink-soft, #57534e);
+  margin-bottom: 0.2rem;
+}
+
+.edge-exit-box strong {
+  display: block;
+  font-size: 0.92rem;
+  color: var(--ink, #1c1917);
+  word-break: break-all;
+}
+
+.edge-exit-box__meta {
+  font-size: 0.78rem;
+  color: var(--ink-soft, #57534e);
+  margin-top: 0.18rem;
+  word-break: break-word;
+}
+
+.edge-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.86em;
+  word-break: break-all;
+}
+
 .edge-status {
   font-size: 0.85rem;
   color: var(--ink-soft, #57534e);

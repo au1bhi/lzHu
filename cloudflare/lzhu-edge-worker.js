@@ -105,6 +105,31 @@ async function verifyTurnstile(request, env, token) {
   return { ok: true };
 }
 
+async function sha256Hex(str, len = 24) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(str)));
+  return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, "0"))
+    .join("")
+    .slice(0, len);
+}
+
+function sanitizeFp(raw) {
+  const s = String(raw || "").trim().toLowerCase();
+  return /^[a-f0-9]{16,64}$/.test(s) ? s : "";
+}
+
+async function computeServerFp(request) {
+  const cf = request.cf || {};
+  const sig = [
+    cf.tlsVersion || "",
+    cf.tlsCipher || "",
+    cf.httpProtocol || "",
+    cf.asn || "",
+    request.headers.get("User-Agent") || "",
+    request.headers.get("Accept-Language") || "",
+  ].join("|");
+  return sha256Hex(sig, 16);
+}
+
 function jsonResponse(request, data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -231,14 +256,28 @@ async function handleMetricsHit(request, env) {
 }
 
 async function handleAsk(request, env) {
+  const body = await request.json().catch(() => ({}));
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const rlKey = `rl:ask:${ip}:${new Date().toISOString().slice(0, 13)}`;
-  const used = Number((await env.KV.get(rlKey)) || "0");
-  if (used >= 20) {
-    return jsonResponse(request, { error: "Rate limit exceeded (20/hour). Please try later." }, 429);
+  const hour = new Date().toISOString().slice(0, 13);
+  const clientFp = sanitizeFp(body.fp || request.headers.get("X-Client-FP"));
+  const effectiveFp = clientFp || (await computeServerFp(request));
+
+  const ipKey = `rl:ask:${ip}:${hour}`;
+  const fpKey = `rl:ask:fp:${effectiveFp}:${hour}`;
+  const [usedIpRaw, usedFpRaw] = await Promise.all([env.KV.get(ipKey), env.KV.get(fpKey)]);
+  const usedIp = Number(usedIpRaw || "0");
+  const usedFp = Number(usedFpRaw || "0");
+  if (usedIp >= 20 || usedFp >= 20) {
+    return jsonResponse(
+      request,
+      {
+        error: "Rate limit exceeded (20/hour). Please try later.",
+        scope: usedIp >= 20 ? "ip" : "fingerprint",
+      },
+      429
+    );
   }
 
-  const body = await request.json().catch(() => ({}));
   const check = await verifyTurnstile(request, env, body.token);
   if (!check.ok) {
     return jsonResponse(request, { error: check.error }, check.status);
@@ -249,7 +288,10 @@ async function handleAsk(request, env) {
     return jsonResponse(request, { error: "Question must be 1–300 characters." }, 400);
   }
 
-  await env.KV.put(rlKey, String(used + 1), { expirationTtl: 3600 });
+  await Promise.all([
+    env.KV.put(ipKey, String(usedIp + 1), { expirationTtl: 3600 }),
+    env.KV.put(fpKey, String(usedFp + 1), { expirationTtl: 3600 }),
+  ]);
   const payload = {
     messages: [
       { role: "system", content: CV_GROUNDING_PROMPT },
@@ -288,6 +330,20 @@ async function handleContact(request, env) {
   if (!name || !message) {
     return jsonResponse(request, { error: "Name and message are required." }, 400);
   }
+
+  const ip = request.headers.get("CF-Connecting-IP") || "unknown";
+  const day = new Date().toISOString().slice(0, 10);
+  const effectiveFp =
+    sanitizeFp(body.fp || request.headers.get("X-Client-FP")) || (await computeServerFp(request));
+  const ipKey = `rl:contact:${ip}:${day}`;
+  const fpKey = `rl:contact:fp:${effectiveFp}:${day}`;
+  const [usedIpRaw, usedFpRaw] = await Promise.all([env.KV.get(ipKey), env.KV.get(fpKey)]);
+  const usedIp = Number(usedIpRaw || "0");
+  const usedFp = Number(usedFpRaw || "0");
+  if (usedIp >= 5 || usedFp >= 5) {
+    return jsonResponse(request, { error: "Rate limit exceeded (5/day)." }, 429);
+  }
+
   const check = await verifyTurnstile(request, env, body.token);
   if (!check.ok) {
     return jsonResponse(request, { error: check.error }, check.status);
@@ -299,6 +355,11 @@ async function handleContact(request, env) {
   )
     .bind(name, contact, message, lang, colo, new Date().toISOString())
     .run();
+
+  await Promise.all([
+    env.KV.put(ipKey, String(usedIp + 1), { expirationTtl: 86400 }),
+    env.KV.put(fpKey, String(usedFp + 1), { expirationTtl: 86400 }),
+  ]);
 
   return jsonResponse(request, { ok: true });
 }
@@ -410,14 +471,41 @@ export default {
 
     if (request.method === "GET" && path === "/api/edge") {
       const cf = request.cf || {};
+      const ip = request.headers.get("CF-Connecting-IP") || "";
+      const hour = new Date().toISOString().slice(0, 13);
+      const clientFp = sanitizeFp(url.searchParams.get("fp"));
+      const serverFp = await computeServerFp(request);
+      const effectiveFp = clientFp || serverFp;
+      const [askIpRaw, askFpRaw] = await Promise.all([
+        env.KV.get(`rl:ask:${ip || "unknown"}:${hour}`).catch(() => "0"),
+        env.KV.get(`rl:ask:fp:${effectiveFp}:${hour}`).catch(() => "0"),
+      ]);
       return jsonResponse(request, {
+        ip,
         colo: cf.colo || "UNK",
         country: cf.country || "",
+        region: cf.region || "",
         city: cf.city || "",
+        continent: cf.continent || "",
+        postalCode: cf.postalCode || "",
+        timezone: cf.timezone || "",
+        latitude: cf.latitude || "",
+        longitude: cf.longitude || "",
+        asn: cf.asn || null,
+        asOrganization: cf.asOrganization || "",
         httpProtocol: cf.httpProtocol || "",
         tlsVersion: cf.tlsVersion || "",
-        asOrganization: cf.asOrganization || "",
+        tlsCipher: cf.tlsCipher || "",
+        clientTcpRtt: typeof cf.clientTcpRtt === "number" ? cf.clientTcpRtt : null,
+        acceptLanguage: request.headers.get("Accept-Language") || "",
+        userAgent: request.headers.get("User-Agent") || "",
+        serverFp,
         ts: new Date().toISOString(),
+        rateLimit: {
+          askIpUsed: Number(askIpRaw || "0"),
+          askFpUsed: Number(askFpRaw || "0"),
+          askLimit: 20,
+        },
       });
     }
     if (request.method === "GET" && path === "/api/cf-stats") {

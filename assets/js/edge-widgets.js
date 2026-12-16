@@ -55,49 +55,421 @@
     });
   };
 
-  // 2. Edge Trace Card on /status/ and /zh/status/
+  // 2. Client Fingerprint + Multi-Route Outbound & Geek Telemetry Lab
+  const sha256Client = async (input, len = 24) => {
+    try {
+      if (crypto && crypto.subtle) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(input)));
+        return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, len);
+      }
+    } catch (_) {}
+    let h1 = 0x811c9dc5;
+    let h2 = 0x01000193;
+    const s = String(input);
+    for (let i = 0; i < s.length; i++) {
+      const c = s.charCodeAt(i);
+      h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+      h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+    }
+    return (h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0')).repeat(2).slice(0, len);
+  };
+
+  let fpPromise = null;
+  const computeClientFingerprint = () => {
+    if (fpPromise) return fpPromise;
+    fpPromise = (async () => {
+      // Canvas 2D
+      let canvasHash = 'unavailable';
+      try {
+        const c = document.createElement('canvas');
+        c.width = 240;
+        c.height = 60;
+        const ctx = c.getContext('2d');
+        if (ctx) {
+          ctx.fillStyle = '#f4efe6';
+          ctx.fillRect(0, 0, 240, 60);
+          ctx.fillStyle = '#9a7b4f';
+          ctx.fillRect(18, 12, 72, 22);
+          ctx.font = '14px "Times New Roman", serif';
+          ctx.fillStyle = '#1c1917';
+          ctx.fillText('au1bhi.com·指纹Lab 987', 10, 32);
+          ctx.font = '12px sans-serif';
+          ctx.fillStyle = 'rgba(40, 90, 140, 0.75)';
+          ctx.fillText('π≈3.14159 ⚡', 14, 50);
+          ctx.beginPath();
+          ctx.arc(205, 30, 16, 0, Math.PI * 2);
+          ctx.strokeStyle = '#1c1917';
+          ctx.stroke();
+          canvasHash = await sha256Client(c.toDataURL(), 12);
+        }
+      } catch (_) {}
+
+      // WebGL
+      let webglVendor = '—';
+      let webglRenderer = '—';
+      let webglHash = 'unavailable';
+      try {
+        const c = document.createElement('canvas');
+        const gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (gl) {
+          const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+          webglVendor = dbg ? gl.getParameter(dbg.UNMASKED_VENDOR_WEBGL) : gl.getParameter(gl.VENDOR);
+          webglRenderer = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+          const maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+          webglHash = await sha256Client(`${webglVendor}|${webglRenderer}|${maxTex}`, 12);
+        }
+      } catch (_) {}
+
+      // OfflineAudioContext
+      let audioHash = 'unavailable';
+      try {
+        const AudioCtx = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (AudioCtx) {
+          const actx = new AudioCtx(1, 4410, 44100);
+          const osc = actx.createOscillator();
+          osc.type = 'triangle';
+          osc.frequency.value = 10000;
+          const comp = actx.createDynamicsCompressor();
+          comp.threshold.value = -50;
+          comp.knee.value = 40;
+          comp.ratio.value = 12;
+          comp.attack.value = 0;
+          comp.release.value = 0.25;
+          osc.connect(comp);
+          comp.connect(actx.destination);
+          osc.start(0);
+          const rendered = await actx.startRendering();
+          const ch = rendered.getChannelData(0);
+          let acc = 0;
+          for (let i = 450; i < 4000; i += 5) acc += Math.abs(ch[i]);
+          audioHash = await sha256Client(acc.toFixed(12), 12);
+        }
+      } catch (_) {
+        audioHash = 'blocked';
+      }
+
+      const tz = (() => {
+        try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (_) { return ''; }
+      })();
+      const langs = Array.isArray(navigator.languages) ? navigator.languages.join(', ') : (navigator.language || '');
+      const cores = navigator.hardwareConcurrency || null;
+      const memory = navigator.deviceMemory || null;
+      const scr = `${screen.width}×${screen.height}`;
+      const vp = `${window.innerWidth}×${window.innerHeight}`;
+      const dpr = window.devicePixelRatio || 1;
+      const colorDepth = screen.colorDepth || 24;
+      const touch = navigator.maxTouchPoints || 0;
+      const platform = navigator.platform || '';
+      const colorGamut = window.matchMedia?.('(color-gamut: p3)').matches ? 'Display-P3' : 'sRGB';
+      const hdr = window.matchMedia?.('(dynamic-range: high)').matches ? 'HDR' : 'SDR';
+      const colorScheme = window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection || null;
+      const netInfo = conn
+        ? `${conn.effectiveType || '—'}${conn.downlink ? ` · ${conn.downlink} Mbps` : ''}${typeof conn.rtt === 'number' ? ` · ${conn.rtt} ms` : ''}${conn.saveData ? ' · SaveData' : ''}`
+        : '—';
+
+      const stableSig = [canvasHash, webglHash, audioHash, platform, cores || '', scr, dpr, tz, langs].join('|');
+      const fp = await sha256Client(stableSig, 24);
+
+      return {
+        fp,
+        canvasHash,
+        webglVendor: String(webglVendor || '—'),
+        webglRenderer: String(webglRenderer || '—'),
+        webglHash,
+        audioHash,
+        tz,
+        langs,
+        cores,
+        memory,
+        scr,
+        vp,
+        dpr,
+        colorDepth,
+        touch,
+        platform,
+        colorGamut,
+        hdr,
+        colorScheme,
+        netInfo,
+        webdriver: Boolean(navigator.webdriver),
+        cookies: Boolean(navigator.cookieEnabled),
+        dnt: navigator.doNotTrack || '—',
+        caps: {
+          WebGPU: Boolean(navigator.gpu),
+          WASM: typeof WebAssembly === 'object',
+          SW: 'serviceWorker' in navigator,
+          SAB: typeof SharedArrayBuffer !== 'undefined',
+          WebRTC: typeof RTCPeerConnection !== 'undefined',
+        },
+      };
+    })();
+    return fpPromise;
+  };
+
+  const fetchJsonTimeout = async (url, ms = 5000) => {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), ms);
+    const t0 = performance.now();
+    try {
+      const res = await fetch(url, { cache: 'no-store', signal: ctrl.signal });
+      const rtt = Math.round(performance.now() - t0);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return { ok: true, data: await res.json(), rtt };
+    } catch (err) {
+      return { ok: false, error: err?.name === 'AbortError' ? 'timeout' : String(err?.message || err), rtt: null };
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const probeWebRTC = () =>
+    new Promise((resolve) => {
+      if (typeof RTCPeerConnection === 'undefined') {
+        resolve({ supported: false, srflx: [], host: [] });
+        return;
+      }
+      const srflx = new Set();
+      const host = new Set();
+      let done = false;
+      let pc = null;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        try { pc && pc.close(); } catch (_) {}
+        resolve({ supported: true, srflx: [...srflx], host: [...host] });
+      };
+      const timer = setTimeout(finish, 1800);
+      try {
+        pc = new RTCPeerConnection({
+          iceServers: [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }],
+        });
+        pc.createDataChannel('probe');
+        pc.onicecandidate = (e) => {
+          if (!e.candidate) {
+            clearTimeout(timer);
+            finish();
+            return;
+          }
+          const cand = e.candidate.candidate || '';
+          const parts = cand.split(' ');
+          const addr = parts[4];
+          const typeIdx = parts.indexOf('typ');
+          const typ = typeIdx >= 0 ? parts[typeIdx + 1] : '';
+          if (addr && typ === 'srflx') srflx.add(addr);
+          else if (addr && typ === 'host') host.add(addr);
+        };
+        pc.createOffer().then((offer) => pc.setLocalDescription(offer)).catch(() => {
+          clearTimeout(timer);
+          finish();
+        });
+      } catch (_) {
+        clearTimeout(timer);
+        finish();
+      }
+    });
+
+  const makeEl = (tag, cls, text) => {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined && text !== null) el.textContent = String(text);
+    return el;
+  };
+
   const initEdgeTrace = async () => {
     const box = document.getElementById('cf-edge-trace');
     if (!box) return;
-    const t0 = performance.now();
-    try {
-      const res = await fetch(`${API_BASE}/edge`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(res.status);
-      const data = await res.json();
-      const rtt = Math.round(performance.now() - t0);
-      box.innerHTML = '';
-      const head = document.createElement('div');
-      head.className = 'edge-card__head';
-      const title = document.createElement('h3');
-      title.className = 'edge-card__title';
-      title.textContent = L('Current Connection', '当前连接信息');
-      const meta = document.createElement('span');
-      meta.className = 'edge-card__meta';
-      meta.textContent = `${rtt} ms RTT`;
-      head.append(title, meta);
 
-      const grid = document.createElement('div');
-      grid.className = 'edge-trace-grid';
-      const items = [
-        [L('Edge PoP', '命中机房'), data.colo || '—'],
-        [L('Region', '访客区域'), [data.city, data.country].filter(Boolean).join(', ') || '—'],
-        [L('Protocol', '传输协议'), `${data.httpProtocol || '—'} · ${data.tlsVersion || '—'}`],
-        [L('Network', '接入网络'), data.asOrganization || '—'],
-      ];
-      items.forEach(([label, val]) => {
-        const item = document.createElement('div');
-        item.className = 'edge-trace-item';
-        const sp = document.createElement('span');
-        sp.textContent = label;
-        const st = document.createElement('strong');
-        st.textContent = val;
-        item.append(sp, st);
-        grid.appendChild(item);
-      });
-      box.append(head, grid);
-    } catch (_) {
-      box.textContent = L('Edge trace unavailable.', '暂无法获取当前边缘节点信息。');
-    }
+    const runProbes = async () => {
+      box.textContent = '';
+      const loadingHead = makeEl('div', 'edge-card__head');
+      loadingHead.append(
+        makeEl('h3', 'edge-card__title', L('Visitor Connection & Fingerprint Lab', '访客连接与指纹实验室')),
+        makeEl('span', 'edge-card__meta', L('Probing exits & browser traits…', '正在探测多路出口与浏览器指纹…'))
+      );
+      box.append(loadingHead);
+
+      const fpData = await computeClientFingerprint();
+      const [edgeRes, cnRes, v6Res, rtcRes] = await Promise.all([
+        fetchJsonTimeout(`${API_BASE}/edge?fp=${encodeURIComponent(fpData.fp)}`, 6000),
+        fetchJsonTimeout('https://myip.ipip.net/json', 5000),
+        fetchJsonTimeout('https://api6.ipify.org?format=json', 4500),
+        probeWebRTC(),
+      ]);
+
+      box.textContent = '';
+
+      // Header
+      const head = makeEl('div', 'edge-card__head');
+      const titleWrap = makeEl('div', 'edge-card__title-wrap');
+      titleWrap.append(
+        makeEl('h3', 'edge-card__title', L('Visitor Connection & Fingerprint Lab', '访客连接与指纹实验室')),
+        makeEl('span', 'edge-card__meta', L('Probed locally · Not stored', '本地实时探测 · 不入库保存'))
+      );
+      const reProbeBtn = makeEl('button', 'edge-copy-btn', L('Re-probe', '重新探测'));
+      reProbeBtn.type = 'button';
+      reProbeBtn.addEventListener('click', runProbes);
+      head.append(titleWrap, reProbeBtn);
+      box.append(head);
+
+      const edge = edgeRes.ok ? edgeRes.data : null;
+      const cnData = cnRes.ok && cnRes.data?.ret === 'ok' ? cnRes.data.data : null;
+      const directIp = cnData?.ip || '';
+      const edgeIp = edge?.ip || '';
+      const ipv6Ip = v6Res.ok && v6Res.data?.ip && v6Res.data.ip.includes(':') ? v6Res.data.ip : '';
+
+      // Section 1: Consistency Verdict Badges
+      const verdicts = makeEl('div', 'edge-verdicts');
+      const addPill = (cls, text) => verdicts.append(makeEl('span', `edge-pill ${cls}`, text));
+
+      if (directIp && edgeIp) {
+        if (directIp === edgeIp) {
+          addPill('is-ok', L(`Direct Exit (${edgeIp})`, `直连出口 (${edgeIp})`));
+        } else {
+          addPill('is-info', L('Split-Proxy Detected (CN ≠ Edge)', '分流代理生效（国内直连 ≠ 本站出口）'));
+        }
+      } else if (edgeIp) {
+        addPill('is-info', L(`Edge Exit (${edgeIp})`, `本站出口 (${edgeIp})`));
+      }
+
+      if (fpData.tz && edge?.timezone) {
+        if (fpData.tz === edge.timezone) {
+          addPill('is-ok', L(`TZ Match (${fpData.tz})`, `时区一致 (${fpData.tz})`));
+        } else {
+          addPill('is-warn', L(`TZ Mismatch (${fpData.tz} vs ${edge.timezone})`, `时区偏差 (${fpData.tz} ≠ ${edge.timezone})`));
+        }
+      }
+
+      if (edge?.country) {
+        const primaryLang = (fpData.langs.split(',')[0] || '').toLowerCase();
+        const zhRegion = ['CN', 'TW', 'HK', 'MO', 'SG'].includes(edge.country);
+        const langMatch = (primaryLang.startsWith('zh') && zhRegion) || (!primaryLang.startsWith('zh') && !zhRegion);
+        addPill(
+          langMatch ? 'is-ok' : 'is-warn',
+          langMatch ? L('Lang/Region Aligned', '语言与地区匹配') : L(`Lang/Region Skew (${primaryLang || '—'} vs ${edge.country})`, `语言/地区偏差 (${primaryLang || '—'} vs ${edge.country})`)
+        );
+      }
+
+      if (!rtcRes.supported) {
+        addPill('is-info', L('WebRTC Disabled', 'WebRTC 已禁用'));
+      } else if (rtcRes.srflx.length > 0) {
+        if (directIp && edgeIp && directIp !== edgeIp && rtcRes.srflx.includes(directIp)) {
+          addPill('is-warn', L(`WebRTC Leak (${directIp})`, `WebRTC 泄漏直连 IP (${directIp})`));
+        } else if (edgeIp && rtcRes.srflx.includes(edgeIp)) {
+          addPill('is-ok', L('WebRTC Follows Proxy', 'WebRTC 走代理出口'));
+        } else {
+          addPill('is-info', L(`WebRTC Public: ${rtcRes.srflx.join(', ')}`, `WebRTC 公网: ${rtcRes.srflx.join(', ')}`));
+        }
+      } else {
+        addPill('is-ok', L('WebRTC Protected (mDNS / No Leak)', 'WebRTC 已保护（仅 mDNS / 无公网泄漏）'));
+      }
+      box.append(verdicts);
+
+      // Section 2: Multi-Route Outbound Exits
+      box.append(makeEl('div', 'edge-subhead', L('Multi-Route Outbound Exits', '多出口路径探测')));
+      const exitsGrid = makeEl('div', 'edge-exits-grid');
+
+      const buildExitCard = (label, primary, lines) => {
+        const card = makeEl('div', 'edge-exit-box');
+        card.append(makeEl('span', 'edge-exit-box__label', label));
+        card.append(makeEl('strong', 'edge-mono', primary));
+        lines.forEach((ln) => card.append(makeEl('div', 'edge-exit-box__meta', ln)));
+        return card;
+      };
+
+      const cnLoc = cnData?.location ? cnData.location.filter(Boolean).join(' · ') : '';
+      exitsGrid.append(
+        buildExitCard(
+          L('Direct CN Exit (ipip.net)', '国内直连出口（ipip.net）'),
+          directIp || L('Unavailable / Blocked', '未连通或超时'),
+          [
+            cnLoc || (cnRes.ok ? '—' : cnRes.error),
+            cnRes.rtt !== null ? `RTT ${cnRes.rtt} ms` : 'RTT —',
+          ]
+        )
+      );
+
+      const edgeLoc = edge ? [edge.city, edge.region, edge.country].filter(Boolean).join(', ') : '—';
+      const edgeAsn = edge?.asn ? `AS${edge.asn} ${edge.asOrganization || ''}`.trim() : (edge?.asOrganization || '—');
+      exitsGrid.append(
+        buildExitCard(
+          L(`Site Edge Exit (${edge?.colo || '—'})`, `本站边缘出口（${edge?.colo || '—'}）`),
+          edgeIp || '—',
+          [
+            `${edgeLoc} · ${edgeAsn}`,
+            `Fetch RTT ${edgeRes.rtt !== null ? `${edgeRes.rtt} ms` : '—'}${edge?.clientTcpRtt !== null && edge?.clientTcpRtt !== undefined ? ` · TCP ${edge.clientTcpRtt} ms` : ''}`,
+          ]
+        )
+      );
+
+      const rtcText = rtcRes.srflx.length
+        ? `srflx: ${rtcRes.srflx.join(', ')}`
+        : rtcRes.host.length
+          ? `host: ${rtcRes.host.slice(0, 2).join(', ')}`
+          : L('No ICE candidates', '无 ICE 候选地址');
+      exitsGrid.append(
+        buildExitCard(
+          L('IPv6 & WebRTC Probe', 'IPv6 与 WebRTC 探测'),
+          ipv6Ip || L('IPv4-only / No IPv6', '仅 IPv4 / 无公网 IPv6'),
+          [
+            v6Res.rtt !== null ? `ipify RTT ${v6Res.rtt} ms` : 'IPv6 —',
+            rtcText,
+          ]
+        )
+      );
+      box.append(exitsGrid);
+
+      // Section 3: Transport & Fingerprint IDs
+      box.append(makeEl('div', 'edge-subhead', L('Transport & Fingerprint IDs', '传输层与设备指纹')));
+      const fpGrid = makeEl('div', 'edge-trace-grid');
+      const addKv = (grid, label, val, mono = false, copyable = false) => {
+        const item = makeEl('div', 'edge-trace-item');
+        item.append(makeEl('span', '', label));
+        const valEl = makeEl('strong', mono ? 'edge-mono' : '', val || '—');
+        if (copyable && val) {
+          valEl.title = L('Click to copy', '点击复制');
+          valEl.style.cursor = 'pointer';
+          valEl.addEventListener('click', () => {
+            navigator.clipboard?.writeText(val).catch(() => {});
+            const prev = valEl.textContent;
+            valEl.textContent = L('Copied!', '已复制');
+            setTimeout(() => { valEl.textContent = prev; }, 900);
+          });
+        }
+        item.append(valEl);
+        grid.append(item);
+      };
+
+      const askUsed = edge?.rateLimit ? Math.max(edge.rateLimit.askIpUsed || 0, edge.rateLimit.askFpUsed || 0) : 0;
+      const askLimit = edge?.rateLimit?.askLimit || 20;
+      const skewMs = edge?.ts ? Math.round(Date.now() - Date.parse(edge.ts)) : null;
+
+      addKv(fpGrid, L('Device Fingerprint (SHA-256)', '综合设备指纹（点击复制）'), fpData.fp, true, true);
+      addKv(fpGrid, L('Server Connection FP', '服务端连接指纹'), edge?.serverFp || '—', true);
+      addKv(fpGrid, L('Protocol & Cipher', '协议与加密套件'), `${edge?.httpProtocol || '—'} · ${edge?.tlsVersion || '—'}${edge?.tlsCipher ? ` · ${edge.tlsCipher}` : ''}`, true);
+      addKv(fpGrid, L('Clock Skew vs Edge', '本地与边缘时钟偏差'), skewMs !== null ? `${skewMs >= 0 ? '+' : ''}${skewMs} ms` : '—', true);
+      addKv(fpGrid, L('Q&A Rate Limit (IP / FP)', '问答限流配额（IP / 指纹）'), `${askUsed} / ${askLimit} ${L('per hour', '次/小时')}`, true);
+      addKv(fpGrid, L('Canvas 2D Hash', 'Canvas 2D 指纹'), fpData.canvasHash, true);
+      addKv(fpGrid, L('AudioContext Hash', 'AudioContext 指纹'), fpData.audioHash, true);
+      addKv(fpGrid, L('WebGL GPU', 'WebGL 显卡渲染器'), `${fpData.webglRenderer} (${fpData.webglHash})`, false);
+      box.append(fpGrid);
+
+      // Section 4: Hardware, Display & Runtime Capabilities
+      box.append(makeEl('div', 'edge-subhead', L('Hardware, Display & Runtime', '硬件、显示与运行环境')));
+      const envGrid = makeEl('div', 'edge-trace-grid');
+      const capsList = Object.entries(fpData.caps).filter(([, ok]) => ok).map(([k]) => k).join(', ') || '—';
+      addKv(envGrid, L('CPU & Memory', 'CPU 核心与内存'), `${fpData.cores || '—'} cores · ${fpData.memory ? `${fpData.memory} GB` : '—'} · ${fpData.platform || '—'}`);
+      addKv(envGrid, L('Screen & Gamut', '屏幕、色域与缩放'), `${fpData.scr} (vp ${fpData.vp}) · ${fpData.dpr}x · ${fpData.colorDepth}bit · ${fpData.colorGamut}/${fpData.hdr}`);
+      addKv(envGrid, L('Theme & Touch', '主题偏好与触控'), `${fpData.colorScheme} · touch ${fpData.touch}`);
+      addKv(envGrid, L('Timezone (Local vs IP)', '时区（本地 vs 出口）'), `${fpData.tz || '—'} / ${edge?.timezone || '—'}`);
+      addKv(envGrid, L('Languages', '浏览器语言'), fpData.langs || '—');
+      addKv(envGrid, L('Network API', '网络接口估计'), fpData.netInfo);
+      addKv(envGrid, L('Automation / Privacy', '自动化与隐私标记'), `webdriver=${fpData.webdriver} · cookie=${fpData.cookies} · dnt=${fpData.dnt}`, true);
+      addKv(envGrid, L('Capabilities', '浏览器能力'), capsList, true);
+      box.append(envGrid);
+    };
+
+    runProbes();
   };
 
   // 3. Safe Markdown + LaTeX (KaTeX) Renderer & Invisible Turnstile
@@ -365,11 +737,14 @@
       ansEl.hidden = false;
       ansEl.textContent = L('Checking the CV…', '正在翻看简历，稍等一下…');
       try {
-        const token = await getTurnstileToken('ask');
+        const [{ fp }, token] = await Promise.all([
+          computeClientFingerprint(),
+          getTurnstileToken('ask'),
+        ]);
         const res = await fetch(`${API_BASE}/ask`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: q, token }),
+          body: JSON.stringify({ question: q, token, fp }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
@@ -398,7 +773,10 @@
       btn.disabled = true;
       statusEl.textContent = L('Sending…', '正在发送…');
       try {
-        const token = await getTurnstileToken('contact');
+        const [{ fp }, token] = await Promise.all([
+          computeClientFingerprint(),
+          getTurnstileToken('contact'),
+        ]);
         const res = await fetch(`${API_BASE}/contact`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -408,6 +786,7 @@
             message: fd.get('message'),
             lang: zh ? 'zh' : 'en',
             token,
+            fp,
           }),
         });
         const data = await res.json();
