@@ -130,44 +130,44 @@ Software Engineering undergraduate in a Sino-American 4+0 dual-degree program (e
 
 {% include cv/contest-tools.md %}
 
-## Ask About My Background (Workers AI)
+## Q&A
 
 <div id="cv-ai-box" class="edge-card">
   <div class="edge-card__head">
-    <h3 class="edge-card__title">Interactive CV Assistant</h3>
-    <span class="edge-card__meta">Powered by Cloudflare Workers AI</span>
+    <h3 class="edge-card__title">Quick Questions</h3>
+    <span class="edge-card__meta">Answers are based strictly on this CV</span>
   </div>
   <form class="edge-form">
     <div class="edge-presets">
-      <button type="button" class="edge-chip">Summarize the 20th Asian Games TOC work</button>
+      <button type="button" class="edge-chip">What did he do at the 20th Asian Games?</button>
       <button type="button" class="edge-chip">How does NoteLLM verify citations?</button>
-      <button type="button" class="edge-chip">What is his competitive programming background?</button>
+      <button type="button" class="edge-chip">What are his competitive programming results?</button>
     </div>
     <div class="edge-form__row">
-      <input class="edge-input" type="text" name="question" maxlength="300" placeholder="Ask a question grounded in Lizhong Hu's CV…" required>
+      <input class="edge-input" type="text" name="question" maxlength="300" placeholder="Ask about his experience, projects, or skills…" required>
       <button class="edge-btn" type="submit">Ask</button>
     </div>
   </form>
   <div class="edge-answer" hidden></div>
 </div>
 
-## Leave a Message (Turnstile + D1)
+## Leave a Message
 
 <div id="cv-contact-box" class="edge-card">
   <div class="edge-card__head">
-    <h3 class="edge-card__title">Direct Message</h3>
-    <span class="edge-card__meta">Protected by Cloudflare Turnstile · Stored in D1</span>
+    <h3 class="edge-card__title">Send a Note</h3>
+    <span class="edge-card__meta">Leave your email or WeChat if you'd like a reply</span>
   </div>
   <form class="edge-form">
     <div class="edge-form__grid2">
       <input class="edge-input" type="text" name="name" maxlength="80" placeholder="Your name *" required>
       <input class="edge-input" type="text" name="contact" maxlength="120" placeholder="Email or WeChat (optional)">
     </div>
-    <textarea class="edge-textarea" name="message" maxlength="1200" placeholder="Message *" required></textarea>
+    <textarea class="edge-textarea" name="message" maxlength="1200" placeholder="Write a message *" required></textarea>
     <div class="cf-turnstile-host"></div>
     <div class="edge-form__row">
       <span class="edge-status" aria-live="polite"></span>
-      <button class="edge-btn" type="submit">Send Message</button>
+      <button class="edge-btn" type="submit">Send</button>
     </div>
   </form>
 </div>

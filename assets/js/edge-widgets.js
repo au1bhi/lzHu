@@ -12,8 +12,8 @@
     const el = document.getElementById('edge-metrics-line');
     if (!el || !m) return;
     el.textContent = L(
-      `Cloudflare D1 metrics: ${m.views} site views · ${m.cv_en} EN CV / ${m.cv_zh} ZH CV downloads`,
-      `Cloudflare D1 匿名统计：全站访问 ${m.views} 次 · 中文简历下载 ${m.cv_zh} 次 · 英文简历下载 ${m.cv_en} 次`
+      `Site stats: ${m.views} views · ${m.cv_en} EN / ${m.cv_zh} ZH CV downloads`,
+      `全站访问 ${m.views} 次 · 简历下载：中文 ${m.cv_zh} / 英文 ${m.cv_en}`
     );
   };
 
@@ -70,7 +70,7 @@
       head.className = 'edge-card__head';
       const title = document.createElement('h3');
       title.className = 'edge-card__title';
-      title.textContent = L('Your Cloudflare Edge Connection', '当前访客 Cloudflare 边缘节点');
+      title.textContent = L('Current Connection', '当前连接信息');
       const meta = document.createElement('span');
       meta.className = 'edge-card__meta';
       meta.textContent = `${rtt} ms RTT`;
@@ -122,7 +122,7 @@
       if (!q) return;
       btn.disabled = true;
       ansEl.hidden = false;
-      ansEl.textContent = L('Thinking via Cloudflare Workers AI…', '正在通过 Cloudflare Workers AI 检索简历并回答…');
+      ansEl.textContent = L('Checking the CV…', '正在翻看简历，稍等一下…');
       try {
         const res = await fetch(`${API_BASE}/ask`, {
           method: 'POST',
@@ -133,7 +133,7 @@
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         ansEl.textContent = data.answer || L('No response.', '暂无回答。');
       } catch (err) {
-        ansEl.textContent = L(`Request failed: ${err.message}`, `请求失败：${err.message}`);
+        ansEl.textContent = L(`Could not answer right now: ${err.message}`, `暂时没能回答：${err.message}`);
       } finally {
         btn.disabled = false;
       }
@@ -176,7 +176,7 @@
       ensureTurnstile();
       const token = window.turnstile && widgetId !== null ? window.turnstile.getResponse(widgetId) : '';
       if (!token) {
-        statusEl.textContent = L('Please complete the Turnstile verification first.', '请先完成下方人机校验再发送。');
+        statusEl.textContent = L('Please complete the verification check below first.', '请先完成下方的验证再发送。');
         return;
       }
       const fd = new FormData(form);
@@ -196,7 +196,7 @@
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        statusEl.textContent = L('Message saved to Cloudflare D1. Thank you!', '留言已保存至 Cloudflare D1，感谢联系！');
+        statusEl.textContent = L('Message sent. Thanks for reaching out!', '留言已收到，感谢联系！');
         form.reset();
         if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId);
       } catch (err) {

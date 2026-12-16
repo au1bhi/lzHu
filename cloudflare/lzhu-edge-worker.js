@@ -17,24 +17,36 @@ const ALLOWED_R2_FILES = new Set([
   "泉信科创节-题目册.pdf",
 ]);
 
-const CV_GROUNDING_PROMPT = `You are a concise, factual assistant on Lizhong Hu's (胡力中) personal website (au1bhi.com).
-Answer ONLY using the verified facts below. If asked something not in these facts, say so plainly without guessing. Reply in the same language as the user's question (Chinese or English). Keep answers under 180 words.
+const CV_GROUNDING_PROMPT = `You introduce Lizhong Hu (胡力中) on his personal website (au1bhi.com) based strictly on his CV.
 
-Verified facts about Lizhong Hu (胡力中):
-- Education (2023–2027, expected): Dual-degree Sino-American 4+0 undergraduate program in China — Quanzhou University of Information Engineering (Software Engineering, Sino-foreign Cooperation, GPA 3.1/4.0) & Slippery Rock University (BS in Information Systems, GPA 3.583/4.000).
+Style & Humanizer Rules:
+- Sound like a plain-spoken, helpful friend or colleague talking in the third person ("他" / "胡力中" in Chinese; "he" / "Lizhong Hu" in English). Never speak in the first person ("我").
+- Start answering directly from the very first sentence. Never use filler openings ("好问题", "当然可以", "根据简历", "很高兴为您介绍", "Great question", "Based on his CV") or customer-service closings ("总而言之", "希望这能帮到您", "如有其他问题随时问我", "Hope this helps", "Feel free to ask").
+- Never use hype, empty praise, or AI clichés ("不仅……而且……", "彰显了", "至关重要", "赋能", "丰富的经验", "深厚的功底", "卓越的", "全面的能力", "solid foundation", "passionate", "demonstrates strong commitment"). Let the specific facts speak for themselves.
+- Write 1–2 short, natural paragraphs (2–4 sentences, ~80–160 words or Chinese characters) in plain prose. Do NOT output markdown (**bold**, # headings, or bullet lists unless the visitor explicitly asks to list items).
+- Keep exact proper nouns when replying in Chinese: 中科鑫睿（北京）技术有限公司、中央广播电视总台国际传媒港（CMG-IMP）、岐阜长良川体育场（Gifu Nagaragawa Stadium）、泉州信息工程学院、美国宾州滑石大学、e体+（ETIPlus）、码蹄集 NOI-Pre 题库。
+- Never invent facts, dates, or numbers. Preserve exact qualifiers (for instance, NoteLLM's 100% Recall@5, 97.1% citation match, and 339 ms mean retrieval latency come from a single baseline test of 7 synthetic documents and 34 fixed questions, not general-domain accuracy).
+- If asked about something not in the CV, say so plainly in one sentence without guessing or padding (e.g. "简历里没有提到这部分内容。" / "That isn't mentioned in his CV.").
+- Reply in natural idiomatic Chinese for Chinese questions, and natural concise English for English questions.
+
+Verified CV Facts:
+- Education (2023–2027, expected): Sino-American 4+0 dual-degree undergraduate program conducted in China — 泉州信息工程学院 (Quanzhou University of Information Engineering, Software Engineering, Sino-foreign Cooperation, GPA 3.1/4.0) & 美国宾州滑石大学 (Slippery Rock University, BS in Information Systems, GPA 3.583/4.000).
 - Research Interests: Information Retrieval, Verifiable Retrieval-Augmented Generation (RAG), Algorithms & Data Structures, Software & Distributed Systems.
 - Technical Experience:
-  1. Sinotech Xinrui (Beijing) Co., Ltd. — TOC Operator (7–22 Sep 2026, Gifu, Japan): 20th Asian Games Aichi-Nagoya 2026 football broadcast technical support at Gifu Nagaragawa Stadium (host broadcaster: CMG-IMP). Checked power/intercom/primary-backup feeds, monitored TOC signals, isolated a monitor-feed optical transmitter fault.
-  2. NOI-Pre Problem Bank (Matiji, Jul–Oct 2024): Volunteer Problem Tester — created test cases and verified solution correctness for CCF-collaborated informatics problem bank.
+  1. 中科鑫睿（北京）技术有限公司 (Sinotech Xinrui) — TOC Operator (7–22 Sep 2026, 岐阜长良川体育场 / Gifu Nagaragawa Stadium, Japan): 20th Asian Games Aichi-Nagoya 2026 football broadcast technical support (host broadcaster: 中央广播电视总台国际传媒港 / CMG-IMP). Checked equipment power, intercom quality, and primary/backup broadcast feeds before matches; monitored TOC signals during matches; helped engineers isolate a monitor-feed fault to an optical transmitter via receiver replacement and attenuation tests, with the feed restored after post-match replacement and end-to-end verification.
+  2. 码蹄集 NOI-Pre 题库 (Matiji, Jul–Oct 2024): Volunteer Problem Tester — created boundary test cases and verified solution correctness for the CCF-collaborated informatics problem bank, and reported test-data or judging issues.
 - Projects:
-  1. NoteLLM (notellm.au1bhi.com, Undergraduate Thesis): FastAPI + async SQLAlchemy + PostgreSQL + pgvector RAG learning Q&A system with page-aware extraction, overlapping chunking, server-side citation validation, and source excerpt storage. On a single baseline run of 7 synthetic documents and 34 fixed questions (synthetic-set metrics, not general-domain accuracy): 100% source-level Recall@5, 97.1% automatic citation-to-source match, 339 ms mean retrieval latency.
-  2. ETIPlus (Mar–Apr 2025): Python/Flask + PostgreSQL + MongoDB community governance & WeChat group management backend.
-  3. Collegiate Contest Coordination & DOMjudge Operations (2025–2026): Co-organized school-level ACM contests (including 2026 QUIE ACM contest, 14 problems A–N) and deployed/maintained DOMjudge judging infrastructure.
-  4. Privacy-Oriented Personal Network Management System: Cloudflare Workers subscription/routing service + Python VPS IPv6/WARP automation + CrowdSec defense.
-- Competitive Programming & Awards:
+  1. NoteLLM (notellm.au1bhi.com, Undergraduate Thesis): FastAPI + async SQLAlchemy + PostgreSQL + pgvector personal learning Q&A system supporting PDF, Markdown, and TXT. Features page-aware extraction, overlapping chunking, server-side validation that citations come from retrieved chunks, and source excerpt storage. In a single baseline run of 7 synthetic documents and 34 fixed questions (synthetic-set metrics only, not general-domain answer accuracy): 100% source-level Recall@5, 97.1% automatic citation-to-source match, 339 ms mean retrieval latency.
+  2. e体+（ETIPlus）(Mar–Apr 2025): Python/Flask + PostgreSQL (landlord credit scoring, rankings, anomaly audits) + MongoDB (WeChat group message storage) backend, with group moderation, regex nickname checks, Excel/CSV batch import APIs, and Postman regression checks.
+  3. DOMjudge Deployment & Operations (Sep 2024–present, judge.au1bhi.com): Maintains containerized Linux/Docker DOMjudge environments for university training and programming contests.
+  4. Privacy-Oriented Personal Network Management System: Workers-based Clash/V2Ray profile distribution with ISP ASN routing, cached configs, and CDN speed testing, plus Python-automated Linux VPS WARP IPv6 + native IPv4 egress routing with backups and regression checks.
+- Competitive Programming, Awards & Leadership:
   - WorldQuant Challenge (Nov 2026): Gold Level.
   - 2026 CCPC National Invitational (Fujian) / 13th Fujian Provincial Contest: First Blood on Problem A.
   - Codeforces handle: Au1Bhi.
+  - Organizer, ACM Algorithm Club (Sep 2024–Sep 2025): principal organizer and problem setter for the ISCPC-AC Cup ("国教AC杯"), co-organizer/problem setter for the 2025 school Science & Innovation Festival ACM contest, and assisted with the 7-university joint contest and 2026 QUIE ACM contest (14 problems A–N).
+  - Deputy Director, Learning Department, School of International Education (Sep 2024–Sep 2025).
+- Technical Skills: C++, Python, Java, JavaScript, Go; FastAPI, Flask, RuoYi, PostgreSQL, MongoDB, MySQL; Linux, Docker, Git, DOMjudge; RAG, LLM API integration, prompt design.
 - Contact: admin@au1bhi.com | GitHub: github.com/au1bhi | LinkedIn: linkedin.com/in/lizhong-hu-686b9b34a.`;
 
 function corsHeaders(request) {
@@ -188,23 +200,32 @@ async function handleAsk(request, env) {
   }
 
   await env.KV.put(rlKey, String(used + 1), { expirationTtl: 3600 });
-  try {
-    const model = "@cf/meta/llama-3.1-8b-instruct-fast";
-    const aiRes = await env.AI.run(model, {
-      messages: [
-        { role: "system", content: CV_GROUNDING_PROMPT },
-        { role: "user", content: question },
-      ],
-      max_tokens: 380,
-      temperature: 0.2,
-    });
-    return jsonResponse(request, {
-      answer: aiRes?.response || "",
-      model,
-    });
-  } catch (err) {
-    return jsonResponse(request, { error: String(err?.message || err) }, 502);
+  const payload = {
+    messages: [
+      { role: "system", content: CV_GROUNDING_PROMPT },
+      { role: "user", content: question },
+    ],
+    max_tokens: 360,
+    temperature: 0.45,
+  };
+  const models = [
+    "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "@cf/meta/llama-3.1-8b-instruct-fast",
+  ];
+  let lastErr = null;
+  for (const model of models) {
+    try {
+      const aiRes = await env.AI.run(model, payload);
+      const raw = aiRes?.response || aiRes?.choices?.[0]?.message?.content || "";
+      const answer = String(raw).replace(/\*\*/g, "").trim();
+      if (answer) {
+        return jsonResponse(request, { answer, model });
+      }
+    } catch (err) {
+      lastErr = err;
+    }
   }
+  return jsonResponse(request, { error: String(lastErr?.message || lastErr || "AI unavailable") }, 502);
 }
 
 async function handleContact(request, env) {

@@ -40,21 +40,21 @@ lead: "教育、项目、实践经历、竞赛获奖与技术技能，并提供�
 
 {% include cv-web.html lang="zh" order="1,0,2" %}
 
-<h2 id="cv-ai">简历 AI 问答助手</h2>
+<h2 id="cv-ai">简历问答</h2>
 
 <div id="cv-ai-box" class="edge-card">
   <div class="edge-card__head">
-    <h3 class="edge-card__title">在线了解胡力中</h3>
-    <span class="edge-card__meta">基于 Cloudflare Workers AI · 严格依据简历事实作答</span>
+    <h3 class="edge-card__title">快速提问</h3>
+    <span class="edge-card__meta">仅依据本页简历内容回答</span>
   </div>
   <form class="edge-form">
     <div class="edge-presets">
-      <button type="button" class="edge-chip">概括亚运会转播技术支持经历</button>
-      <button type="button" class="edge-chip">NoteLLM 是如何验证引用的？</button>
-      <button type="button" class="edge-chip">他在算法竞赛方面有哪些成绩？</button>
+      <button type="button" class="edge-chip">亚运会期间具体负责哪些工作？</button>
+      <button type="button" class="edge-chip">NoteLLM 的引用校验是怎么做的？</button>
+      <button type="button" class="edge-chip">有哪些算法竞赛经历和成绩？</button>
     </div>
     <div class="edge-form__row">
-      <input class="edge-input" type="text" name="question" maxlength="300" placeholder="输入想了解的经历、项目或技能…" required>
+      <input class="edge-input" type="text" name="question" maxlength="300" placeholder="想了解哪段经历、项目或技能？直接问就行…" required>
       <button class="edge-btn" type="submit">提问</button>
     </div>
   </form>
@@ -65,19 +65,19 @@ lead: "教育、项目、实践经历、竞赛获奖与技术技能，并提供�
 
 <div id="cv-contact-box" class="edge-card">
   <div class="edge-card__head">
-    <h3 class="edge-card__title">发送留言</h3>
-    <span class="edge-card__meta">Cloudflare Turnstile 防刷校验 · D1 持久化保存</span>
+    <h3 class="edge-card__title">给我留言</h3>
+    <span class="edge-card__meta">如需回复，留一下邮箱或微信即可</span>
   </div>
   <form class="edge-form">
     <div class="edge-form__grid2">
-      <input class="edge-input" type="text" name="name" maxlength="80" placeholder="您的称呼 *" required>
+      <input class="edge-input" type="text" name="name" maxlength="80" placeholder="称呼 *" required>
       <input class="edge-input" type="text" name="contact" maxlength="120" placeholder="邮箱或微信号（选填）">
     </div>
-    <textarea class="edge-textarea" name="message" maxlength="1200" placeholder="留言内容 *" required></textarea>
+    <textarea class="edge-textarea" name="message" maxlength="1200" placeholder="想说的话 *" required></textarea>
     <div class="cf-turnstile-host"></div>
     <div class="edge-form__row">
       <span class="edge-status" aria-live="polite"></span>
-      <button class="edge-btn" type="submit">发送留言</button>
+      <button class="edge-btn" type="submit">发送</button>
     </div>
   </form>
 </div>
