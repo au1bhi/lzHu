@@ -365,6 +365,81 @@
       }
       box.append(verdicts);
 
+      // Section 1.5: Detailed Visitor Profile Summary (Humanizer-calibrated)
+      const summaryBox = makeEl('div', 'edge-summary');
+      summaryBox.append(makeEl('div', 'edge-summary__title', L('Profile Summary', '画像摘要')));
+
+      const cnLocText = cnData?.location ? cnData.location.filter(Boolean).join(' · ') : '';
+      const edgeLocText = edge ? [edge.city, edge.region, edge.country].filter(Boolean).join(', ') : '';
+      const edgeAsnText = edge?.asn ? `AS${edge.asn}${edge.asOrganization ? ` (${edge.asOrganization})` : ''}` : (edge?.asOrganization || '');
+      const skewVal = edge?.ts ? Math.round(Date.now() - Date.parse(edge.ts)) : null;
+
+      // Paragraph 1: Network & Exit Path
+      let p1 = '';
+      if (directIp && edgeIp && directIp !== edgeIp) {
+        p1 = L(
+          `Your browser is using split-routing or a proxy: domestic traffic exits directly via ${directIp}${cnLocText ? ` (${cnLocText})` : ''}${cnRes.rtt !== null ? ` at ${cnRes.rtt} ms RTT` : ''}, while requests to this site exit through ${edgeIp}${edgeLocText ? ` (${edgeLocText})` : ''}${edgeAsnText ? `, ${edgeAsnText}` : ''} via ${edge?.httpProtocol || 'HTTPS'} (${edge?.tlsVersion || 'TLS'}${edge?.tlsCipher ? ` / ${edge.tlsCipher}` : ''})${edgeRes.rtt !== null ? ` at ${edgeRes.rtt} ms RTT` : ''}.`,
+          `从本次连接来看，你的网络正在使用分流或代理：国内直连出口为 ${directIp}${cnLocText ? `（${cnLocText}）` : ''}${cnRes.rtt !== null ? `，往返延迟 ${cnRes.rtt} ms` : ''}；访问本站的出口为 ${edgeIp}${edgeLocText ? `（${edgeLocText}）` : ''}${edgeAsnText ? `，归属 ${edgeAsnText}` : ''}，走 ${edge?.httpProtocol || 'HTTPS'}（${edge?.tlsVersion || 'TLS'}${edge?.tlsCipher ? ` / ${edge.tlsCipher}` : ''}）${edgeRes.rtt !== null ? `，请求耗时 ${edgeRes.rtt} ms` : ''}。`
+        );
+      } else if (edgeIp) {
+        p1 = L(
+          `Your connection reaches this site directly from ${edgeIp}${edgeLocText ? ` (${edgeLocText})` : ''}${edgeAsnText ? `, ${edgeAsnText}` : ''}${cnLocText ? ` (${cnLocText})` : ''} over ${edge?.httpProtocol || 'HTTPS'} (${edge?.tlsVersion || 'TLS'}${edge?.tlsCipher ? ` / ${edge.tlsCipher}` : ''})${edgeRes.rtt !== null ? ` with ${edgeRes.rtt} ms RTT` : ''}.`,
+          `你当前通过直连方式访问本站，出口 IP 为 ${edgeIp}${cnLocText ? `（${cnLocText}）` : edgeLocText ? `（${edgeLocText}）` : ''}${edgeAsnText ? `，归属 ${edgeAsnText}` : ''}，使用 ${edge?.httpProtocol || 'HTTPS'}（${edge?.tlsVersion || 'TLS'}${edge?.tlsCipher ? ` / ${edge.tlsCipher}` : ''}）${edgeRes.rtt !== null ? `，往返延迟 ${edgeRes.rtt} ms` : ''}。`
+        );
+      } else {
+        p1 = L('Unable to determine the site access exit in this probe.', '本次未能完整探测到本站访问出口信息。');
+      }
+      p1 += ipv6Ip
+        ? L(` Public IPv6 is active (${ipv6Ip}).`, ` 公网 IPv6 可用（${ipv6Ip}）。`)
+        : L(' No public IPv6 exit was detected (IPv4-only).', ' 未检测到公网 IPv6 出口（当前为纯 IPv4）。');
+      summaryBox.append(makeEl('p', '', p1));
+
+      // Paragraph 2: Disguise, Consistency & WebRTC Leak
+      const p2Parts = [];
+      if (fpData.tz && edge?.timezone) {
+        p2Parts.push(
+          fpData.tz === edge.timezone
+            ? L(`Browser timezone (${fpData.tz}) matches the exit IP timezone.`, `浏览器时区（${fpData.tz}）与出口 IP 所在时区一致。`)
+            : L(`Browser timezone (${fpData.tz}) differs from the exit IP timezone (${edge.timezone}), which is a clear proxy signal.`, `浏览器时区为 ${fpData.tz}，而出口 IP 位于 ${edge.timezone}，时区差异会暴露代理特征。`)
+        );
+      }
+      if (edge?.country && fpData.langs) {
+        const primaryLang = (fpData.langs.split(',')[0] || '').trim();
+        const zhRegion = ['CN', 'TW', 'HK', 'MO', 'SG'].includes(edge.country);
+        const langMatch = (primaryLang.toLowerCase().startsWith('zh') && zhRegion) || (!primaryLang.toLowerCase().startsWith('zh') && !zhRegion);
+        p2Parts.push(
+          langMatch
+            ? L(`Primary language (${primaryLang}) aligns with exit region ${edge.country}.`, `首选语言（${primaryLang}）与出口地区 ${edge.country} 相符。`)
+            : L(`Primary language (${primaryLang}) does not match exit region ${edge.country}.`, `首选语言（${primaryLang}）与出口地区（${edge.country}）不一致。`)
+        );
+      }
+      if (skewVal !== null) {
+        p2Parts.push(
+          L(`Local clock skew relative to the server is ${skewVal >= 0 ? '+' : ''}${skewVal} ms.`, `本地系统时钟与服务端时间偏差为 ${skewVal >= 0 ? '+' : ''}${skewVal} ms。`)
+        );
+      }
+      if (!rtcRes.supported) {
+        p2Parts.push(L('WebRTC is disabled in this browser.', '当前浏览器已禁用 WebRTC。'));
+      } else if (rtcRes.srflx.length > 0) {
+        if (directIp && edgeIp && directIp !== edgeIp && rtcRes.srflx.includes(directIp)) {
+          p2Parts.push(L(`WebRTC STUN exposed your direct IP (${directIp}) alongside the proxy exit.`, `WebRTC 探测暴露了你的国内直连 IP（${directIp}），存在直连 IP 泄漏风险。`));
+        } else {
+          p2Parts.push(L(`WebRTC STUN resolved public address ${rtcRes.srflx.join(', ')}, without leaking a separate direct IP.`, `WebRTC STUN 返回的公网地址为 ${rtcRes.srflx.join(', ')}，未发现额外直连 IP 泄漏。`));
+        }
+      } else {
+        p2Parts.push(L('WebRTC returned no public srflx IP (protected by mDNS or blocked).', 'WebRTC 未返回公网 srflx 地址（已由 mDNS 隐藏或被拦截）。'));
+      }
+      summaryBox.append(makeEl('p', '', p2Parts.join(' ')));
+
+      // Paragraph 3: Device, Rendering & Fingerprint Trackability
+      const capsEnabled = Object.entries(fpData.caps).filter(([, ok]) => ok).map(([k]) => k).join(' / ') || 'None';
+      const p3 = L(
+        `Without any permission prompt, your browser exposes ${fpData.platform || 'unknown platform'} (${fpData.cores || '?'} CPU threads${fpData.memory ? `, ~${fpData.memory} GB RAM` : ''}), a ${fpData.scr} display (viewport ${fpData.vp}, ${fpData.dpr}x, ${fpData.colorGamut}/${fpData.hdr}, ${fpData.colorScheme} theme), and WebGL renderer "${fpData.webglRenderer}". Combining Canvas (${fpData.canvasHash}), Audio (${fpData.audioHash}), and WebGL (${fpData.webglHash}) yields device fingerprint ${fpData.fp} (automation webdriver=${fpData.webdriver}, DNT=${fpData.dnt}; capabilities: ${capsEnabled}).`,
+        `在无需任何权限弹窗的情况下，浏览器暴露了 ${fpData.platform || '未知平台'}（${fpData.cores || '?'} 线程${fpData.memory ? `、约 ${fpData.memory} GB 内存` : ''}）、${fpData.scr} 屏幕（视口 ${fpData.vp}、${fpData.dpr}x 缩放、${fpData.colorGamut}/${fpData.hdr}、${fpData.colorScheme} 主题）以及显卡渲染器「${fpData.webglRenderer}」。综合 Canvas（${fpData.canvasHash}）、Audio（${fpData.audioHash}）与 WebGL（${fpData.webglHash}）后，可生成设备指纹 ${fpData.fp}（自动化标记 webdriver=${fpData.webdriver}，DNT=${fpData.dnt}；支持能力：${capsEnabled}）。`
+      );
+      summaryBox.append(makeEl('p', '', p3));
+      box.append(summaryBox);
+
       // Section 2: Multi-Route Outbound Exits
       box.append(makeEl('div', 'edge-subhead', L('Multi-Route Outbound Exits', '多出口路径探测')));
       const exitsGrid = makeEl('div', 'edge-exits-grid');
@@ -380,7 +455,7 @@
       const cnLoc = cnData?.location ? cnData.location.filter(Boolean).join(' · ') : '';
       exitsGrid.append(
         buildExitCard(
-          L('Direct CN Exit (ipip.net)', '国内直连出口（ipip.net）'),
+          L('Direct CN Exit', '国内直连出口'),
           directIp || L('Unavailable / Blocked', '未连通或超时'),
           [
             cnLoc || (cnRes.ok ? '—' : cnRes.error),
@@ -393,7 +468,7 @@
       const edgeAsn = edge?.asn ? `AS${edge.asn} ${edge.asOrganization || ''}`.trim() : (edge?.asOrganization || '—');
       exitsGrid.append(
         buildExitCard(
-          L(`Site Edge Exit (${edge?.colo || '—'})`, `本站边缘出口（${edge?.colo || '—'}）`),
+          L(`Site Access Exit (${edge?.colo || '—'})`, `本站访问出口（${edge?.colo || '—'}）`),
           edgeIp || '—',
           [
             `${edgeLoc} · ${edgeAsn}`,
@@ -412,7 +487,7 @@
           L('IPv6 & WebRTC Probe', 'IPv6 与 WebRTC 探测'),
           ipv6Ip || L('IPv4-only / No IPv6', '仅 IPv4 / 无公网 IPv6'),
           [
-            v6Res.rtt !== null ? `ipify RTT ${v6Res.rtt} ms` : 'IPv6 —',
+            v6Res.rtt !== null ? L(`Probe RTT ${v6Res.rtt} ms`, `探测延迟 ${v6Res.rtt} ms`) : 'IPv6 —',
             rtcText,
           ]
         )

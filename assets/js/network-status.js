@@ -4,12 +4,12 @@
   if (!root) return;
   const $ = id => document.getElementById('ns-' + id);
   const historySlots = 84;
-  const groupTitle = 'Cloudflare Edge';
+  const groupTitle = 'Site Server Routes';
   const allowedHref = /^https:\/\/(au1bhi\.com|notellm\.au1bhi\.com|judge\.au1bhi\.com)$/;
   const labels = {operational: 'Accept', degraded: 'Partial', down: 'Time Limit Exceed', unknown: 'Skipped', stale: 'Skipped'};
   const meanings = {
     operational: 'Operational / reachable',
-    degraded: 'Cloudflare edge reachable; some services offline',
+    degraded: 'Primary route online; some services offline',
     down: 'Offline or unreachable',
     unknown: 'No valid probe record',
     stale: 'Probe results have expired'
@@ -28,9 +28,9 @@
       title: 'Compute Nodes',
       icon: 'server',
       items: {
-        'cn-shanghai': {name: 'Shanghai Core', tag: 'Ingress · CrowdSec'},
-        'us-1': {name: 'US 1', tag: 'Primary · CrowdSec'},
-        'us-2': {name: 'US 2', tag: 'Backup · CrowdSec'}
+        'cn-shanghai': {name: 'Shanghai Core', tag: 'Core Ingress'},
+        'us-1': {name: 'US 1', tag: 'Primary'},
+        'us-2': {name: 'US 2', tag: 'Backup'}
       }
     },
     services: {
@@ -106,11 +106,11 @@
     const shown = ['operational', 'degraded', 'down'].includes(state) ? state : 'unknown';
     $('banner').className = 'ns-banner ' + shown;
     $('headline').textContent = shown === 'operational'
-      ? 'Accept · All systems & Cloudflare edge operational'
+      ? 'Accept · All systems & servers operational'
       : shown === 'degraded'
-        ? 'Partial · Cloudflare edge reachable, some services offline'
+        ? 'Partial · Primary route online, some services offline'
         : shown === 'down'
-          ? 'Time Limit Exceed · Cloudflare edge is unreachable'
+          ? 'Time Limit Exceed · Site server unreachable'
           : 'Skipped · No valid probe results';
     $('note').textContent = note;
   }
@@ -237,8 +237,8 @@
       const brand = el('div', undefined, 'ns-shield__brand');
       const titleBox = el('div');
       const titleRow = el('div', undefined, 'ns-shield__title');
-      titleRow.append(el('span', 'CrowdSec Active Defense'), pill(secState));
-      titleBox.append(titleRow, el('p', 'Automated behavioral detection & community threat intelligence', 'ns-shield__sub'));
+      titleRow.append(el('span', 'Active Security Defense'), pill(secState));
+      titleBox.append(titleRow, el('p', 'Automated behavioral detection & malicious traffic mitigation', 'ns-shield__sub'));
       brand.append(svgIcon('shield', 'ns-shield__icon'), titleBox);
 
       const chips = el('div', undefined, 'ns-shield__chips');
@@ -284,12 +284,12 @@
       const verdict = labels[e.before] + ' → ' + labels[e.state];
       card.append(time, el('h3', groupTitle + ' · ' + verdict));
       card.append(el('p', e.state === 'operational'
-        ? 'Cloudflare edge became reachable again (at least one probe succeeded).'
-        : 'All Cloudflare edge probes failed in this interval.', 'ns-event-summary'));
-      card.append(el('p', 'Observation comparison: ' + date(e.previousAt) + ' → ' + date(e.at) + ' (UTC+8). Monitoring location: Alibaba Cloud, Shanghai.', 'ns-event-context'));
+        ? 'Site server route became reachable again (at least one probe succeeded).'
+        : 'All site server route probes failed in this interval.', 'ns-event-summary'));
+      card.append(el('p', 'Observation comparison: ' + date(e.previousAt) + ' → ' + date(e.at) + ' (UTC+8).', 'ns-event-context'));
       $('events').append(card);
     }
-    if (!events.length) $('events').append(el('p', 'No Cloudflare edge reachability changes recorded in the last 7 days.', 'ns-empty'));
+    if (!events.length) $('events').append(el('p', 'No site server availability changes recorded in the last 7 days.', 'ns-empty'));
     if (events.length > eventLimit) {
       const more = el('button', 'Load more changes (' + (events.length - eventLimit) + ' remaining)', 'ns-button ns-events-more'); more.type = 'button';
       more.addEventListener('click', () => {
@@ -334,8 +334,8 @@
         bar.style.setProperty('--ns-bar-height', d.availability + '%');
         if (d.availability === 0) bar.classList.add('zero');
         detail = d.state === 'operational'
-          ? 'Cloudflare edge reachable (at least one probe succeeded)'
-          : 'Cloudflare edge unreachable (all probes failed)';
+          ? 'Site server reachable (at least one probe succeeded)'
+          : 'Site server unreachable (all probes failed)';
       } else if (d.monitorError && Number.isFinite(d.monitorError.at)) {
         const stages = {cadence: 'Saving the probe schedule', configuration: 'Reading probe configuration', measurement: 'Running probes', 'snapshot-write': 'Saving the result snapshot', 'history-write': 'Saving probe history', 'journal-write': 'Saving the probe journal'};
         const reasons = {timeout: 'Operation timed out', 'controller-unavailable': 'Probe controller unavailable', 'invalid-inventory': 'Invalid probe inventory', 'oversized-response': 'Controller response exceeded the size limit', 'storage-error': 'Storage error', 'invalid-json': 'Invalid response or configuration format', 'controller-authentication': 'Controller authentication failed', 'process-interrupted': 'Monitor process interrupted before the probe completed', 'unexpected-error': 'Unexpected error; diagnostic location saved in the probe journal'};
@@ -359,14 +359,16 @@
     const overallState = currentState === 'operational' && overviewSummary.hasDown ? 'degraded' : currentState;
     banner(overallState, expired
       ? 'Results are missing or older than 2 hours and 5 minutes. Check actual connectivity in your client.'
-      : 'Live checks from Shanghai covering public apps, servers, tunnels, CrowdSec defense, and Cloudflare edge reachability.');
+      : 'Live checks covering public apps, servers, tunnels, and active security defense.');
     if ($('available')) $('available').textContent = reachableSlots;
     if ($('failed')) $('failed').textContent = unreachableSlots;
     if ($('unknown')) $('unknown').textContent = skippedSlots;
-    $('latency-mode').textContent = latest.latencyMode === 'unified'
-      ? 'Cloudflare edge latency shows the lowest reachable value from Shanghai using Clash/Mihomo URL Test (unified mode against gstatic HTTPS 204; falls back to the first request if the second fails). Actual client latency may differ.'
-      : 'Unified latency mode is not confirmed for these results. Please wait for the next probe. Measurements are from Shanghai and may differ from your client.';
-    $('updated').textContent = Number.isFinite(latest.checkedAt) ? 'Last edge probe: ' + date(latest.checkedAt) + ' (UTC+8)' : 'Awaiting the first probe';
+    if ($('latency-mode')) {
+      $('latency-mode').textContent = latest.latencyMode === 'unified'
+        ? 'Latency shows the lowest reachable value.'
+        : 'Unified latency mode is not confirmed for these results.';
+    }
+    $('updated').textContent = Number.isFinite(latest.checkedAt) ? 'Last route check: ' + date(latest.checkedAt) + ' (UTC+8)' : 'Awaiting the first probe';
     renderEvents(mergedHistory);
     document.dispatchEvent(new CustomEvent('ns:render', {
       detail: {
@@ -380,7 +382,9 @@
         nextCheckAt: latest.nextCheckAt
       }
     }));
-    $('record-start').textContent = latest.startedAt ? 'Records started: ' + date(latest.startedAt) + ' (UTC+8).' : 'History will accumulate after the first completed probe.';
+    if ($('record-start')) {
+      $('record-start').textContent = latest.startedAt ? 'Records started: ' + date(latest.startedAt) + ' (UTC+8).' : 'History will accumulate after the first completed probe.';
+    }
   }
   async function refresh() {
     if (busy) return;
@@ -391,11 +395,11 @@
       if (!response.ok) throw new Error('Unavailable');
       const data = await response.json();
       if (!valid(data)) throw new Error('Invalid status');
-      latest = data; render(); $('connection').textContent = 'Overview every 5 min · Edge every 2 h';
+      latest = data; render(); $('connection').textContent = 'Overview every 5 min · Routes every 2 h';
     } catch {
       $('connection').textContent = 'Update failed; retrying automatically';
       if (latest) render();
-      if (!latest || stale()) banner('unknown', 'The monitoring service is temporarily unreachable. This does not mean services or Cloudflare edge are unreachable.');
+      if (!latest || stale()) banner('unknown', 'The monitoring service is temporarily unreachable. This does not mean services or servers are unreachable.');
     } finally { clearTimeout(timer); busy = false; $('refresh').disabled = false; }
   }
   $('refresh').addEventListener('click', refresh);

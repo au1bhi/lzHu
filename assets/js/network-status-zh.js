@@ -6,12 +6,12 @@
   if (!root) return;
   const $ = id => document.getElementById('ns-' + id);
   const historySlots = 84;
-  const groupTitle = 'Cloudflare 边缘节点';
+  const groupTitle = '本站服务器线路';
   const allowedHref = /^https:\/\/(au1bhi\.com|notellm\.au1bhi\.com|judge\.au1bhi\.com)$/;
   const labels = {operational: 'Accept', degraded: 'Partial', down: 'Time Limit Exceed', unknown: 'Skipped', stale: 'Skipped'};
   const meanings = {
     operational: '运行正常 / 可达',
-    degraded: 'Cloudflare 边缘可达，部分服务离线',
+    degraded: '主线路在线，部分服务离线',
     down: '离线或不可达',
     unknown: '无有效检测记录',
     stale: '检测数据已过期'
@@ -30,9 +30,9 @@
       title: '服务器节点',
       icon: 'server',
       items: {
-        'cn-shanghai': {name: '上海核心节点', tag: '入口 · CrowdSec'},
-        'us-1': {name: 'US 1', tag: '主节点 · CrowdSec'},
-        'us-2': {name: 'US 2', tag: '备节点 · CrowdSec'}
+        'cn-shanghai': {name: '上海核心节点', tag: '核心入口'},
+        'us-1': {name: 'US 1', tag: '主节点'},
+        'us-2': {name: 'US 2', tag: '备节点'}
       }
     },
     services: {
@@ -108,11 +108,11 @@
     const shown = ['operational', 'degraded', 'down'].includes(state) ? state : 'unknown';
     $('banner').className = 'ns-banner ' + shown;
     $('headline').textContent = shown === 'operational'
-      ? 'Accept · 全站服务与 Cloudflare 边缘运行正常'
+      ? 'Accept · 全站服务与服务器运行正常'
       : shown === 'degraded'
-        ? 'Partial · Cloudflare 边缘可达，部分服务离线'
+        ? 'Partial · 主线路在线，部分服务离线'
         : shown === 'down'
-          ? 'Time Limit Exceed · Cloudflare 边缘不可达'
+          ? 'Time Limit Exceed · 服务器线路不可达'
           : 'Skipped · 暂无有效检测数据';
     $('note').textContent = note;
   }
@@ -239,8 +239,8 @@
       const brand = el('div', undefined, 'ns-shield__brand');
       const titleBox = el('div');
       const titleRow = el('div', undefined, 'ns-shield__title');
-      titleRow.append(el('span', 'CrowdSec 主动防御'), pill(secState));
-      titleBox.append(titleRow, el('p', '全节点行为识别与社区威胁情报联动拦截', 'ns-shield__sub'));
+      titleRow.append(el('span', '主动安全防护'), pill(secState));
+      titleBox.append(titleRow, el('p', '异常行为识别与恶意流量自动拦截', 'ns-shield__sub'));
       brand.append(svgIcon('shield', 'ns-shield__icon'), titleBox);
 
       const chips = el('div', undefined, 'ns-shield__chips');
@@ -286,12 +286,12 @@
       const verdict = labels[e.before] + ' → ' + labels[e.state];
       card.append(time, el('h3', groupTitle + ' · ' + verdict));
       card.append(el('p', e.state === 'operational'
-        ? 'Cloudflare 边缘恢复可达（至少一条探测路径成功）。'
-        : '该检测区间内所有 Cloudflare 边缘探测均失败。', 'ns-event-summary'));
-      card.append(el('p', '观测对比时间：' + date(e.previousAt) + ' → ' + date(e.at) + '（北京时间）。监测点：阿里云上海。', 'ns-event-context'));
+        ? '服务器线路恢复在线（至少一条探测路径成功）。'
+        : '该检测区间内所有服务器线路探测均失败。', 'ns-event-summary'));
+      card.append(el('p', '观测对比时间：' + date(e.previousAt) + ' → ' + date(e.at) + '（北京时间）。', 'ns-event-context'));
       $('events').append(card);
     }
-    if (!events.length) $('events').append(el('p', '最近 7 天 Cloudflare 边缘可达性无状态变化。', 'ns-empty'));
+    if (!events.length) $('events').append(el('p', '最近 7 天本站服务器在线情况无状态变化。', 'ns-empty'));
     if (events.length > eventLimit) {
       const more = el('button', '加载更多状态变化（还有 ' + (events.length - eventLimit) + ' 条）', 'ns-button ns-events-more'); more.type = 'button';
       more.addEventListener('click', () => {
@@ -320,10 +320,10 @@
     head.append(heading);
 
     const statusText = expired ? '当前数据已过期'
-      : currentState === 'operational' ? '当前状态：边缘可达'
-      : currentState === 'down' ? '当前状态：边缘不可达'
+      : currentState === 'operational' ? '当前状态：服务器在线'
+      : currentState === 'down' ? '当前状态：服务器不可达'
       : '当前状态：暂无有效结果';
-    const ratioText = measured ? '最近 7 天有效探测 ' + reachableSlots + ' / ' + measured + ' 次可达' : '暂无有效探测记录';
+    const ratioText = measured ? '最近 7 天有效探测 ' + reachableSlots + ' / ' + measured + ' 次在线' : '暂无有效探测记录';
     head.append(el('p', statusText + ' · ' + ratioText, 'ns-component-note'));
 
     const bars = el('div', undefined, 'ns-bars');
@@ -336,8 +336,8 @@
         bar.style.setProperty('--ns-bar-height', d.availability + '%');
         if (d.availability === 0) bar.classList.add('zero');
         detail = d.state === 'operational'
-          ? 'Cloudflare 边缘可达（至少一条探测路径成功）'
-          : 'Cloudflare 边缘不可达（全部探测失败）';
+          ? '服务器在线（至少一条探测路径成功）'
+          : '服务器不可达（全部探测失败）';
       } else if (d.monitorError && Number.isFinite(d.monitorError.at)) {
         const stages = {cadence: '保存探测计划', configuration: '读取探测配置', measurement: '执行探测', 'snapshot-write': '保存检测结果', 'history-write': '保存历史记录', 'journal-write': '保存逐轮日志'};
         const reasons = {timeout: '操作超时', 'controller-unavailable': '探测控制器不可用', 'invalid-inventory': '探测清单无效', 'oversized-response': '控制器响应超出限制', 'storage-error': '文件存储异常', 'invalid-json': '响应或配置格式无效', 'controller-authentication': '探测控制器鉴权失败', 'process-interrupted': '监控进程在本轮完成前中断', 'unexpected-error': '执行异常，诊断位置已保存到逐轮日志'};
@@ -361,14 +361,16 @@
     const overallState = currentState === 'operational' && overviewSummary.hasDown ? 'degraded' : currentState;
     banner(overallState, expired
       ? '检测数据缺失或超过 2 小时 5 分钟，请以客户端的实际连接为准。'
-      : '依据上海监测点的实时巡检结果：涵盖公开应用、服务器节点、隧道服务、CrowdSec 防护与 Cloudflare 边缘。');
+      : '实时巡检涵盖公开应用、服务器节点、工具服务与安全防护。');
     if ($('available')) $('available').textContent = reachableSlots;
     if ($('failed')) $('failed').textContent = unreachableSlots;
     if ($('unknown')) $('unknown').textContent = skippedSlots;
-    $('latency-mode').textContent = latest.latencyMode === 'unified'
-      ? 'Cloudflare 边缘延迟取上海监测点可达路径中的最低值，使用 Clash/Mihomo URL Test 统一延迟模式（目标 gstatic HTTPS 204；同一连接第二次请求计时，失败时可能回退至首次请求）。与本地客户端体验可能不同。'
-      : '当前检测结果尚未确认使用统一延迟；请等待下一轮检测。延迟来自上海监测点，与本地客户端可能不同。';
-    $('updated').textContent = Number.isFinite(latest.checkedAt) ? '最近边缘探测 ' + date(latest.checkedAt) + '（北京时间）' : '等待首次检测';
+    if ($('latency-mode')) {
+      $('latency-mode').textContent = latest.latencyMode === 'unified'
+        ? '延迟取可达路径中的最低值。'
+        : '当前检测结果尚未确认统一延迟模式。';
+    }
+    $('updated').textContent = Number.isFinite(latest.checkedAt) ? '最近检测 ' + date(latest.checkedAt) + '（北京时间）' : '等待首次检测';
     renderEvents(mergedHistory);
     document.dispatchEvent(new CustomEvent('ns:render', {
       detail: {
@@ -382,7 +384,9 @@
         nextCheckAt: latest.nextCheckAt
       }
     }));
-    $('record-start').textContent = latest.startedAt ? '记录始于 ' + date(latest.startedAt) + '（北京时间）。' : '历史将在首次完成检测后开始积累。';
+    if ($('record-start')) {
+      $('record-start').textContent = latest.startedAt ? '记录始于 ' + date(latest.startedAt) + '（北京时间）。' : '历史将在首次完成检测后开始积累。';
+    }
   }
   async function refresh() {
     if (busy) return;
@@ -393,11 +397,11 @@
       if (!response.ok) throw new Error('Unavailable');
       const data = await response.json();
       if (!valid(data)) throw new Error('Invalid status');
-      latest = data; render(); $('connection').textContent = '服务每 5 分钟巡检 · 边缘每 2 小时探测';
+      latest = data; render(); $('connection').textContent = '服务每 5 分钟巡检 · 线路每 2 小时复检';
     } catch {
       $('connection').textContent = '更新失败，稍后自动重试';
       if (latest) render();
-      if (!latest || stale()) banner('unknown', '监测服务暂时无法访问，此状态不代表业务或 Cloudflare 边缘不可达。');
+      if (!latest || stale()) banner('unknown', '监测服务暂时无法访问，此状态不代表业务或服务器不可达。');
     } finally { clearTimeout(timer); busy = false; $('refresh').disabled = false; }
   }
   $('refresh').addEventListener('click', refresh);

@@ -193,7 +193,7 @@
         figure.className = 'ns-route-uptime';
         const value = (routePassed / routeSamples) * 100;
         figure.textContent = `${value.toFixed(value === 100 ? 0 : 2)}%`;
-        figure.title = L('Reachability over the last 7 days', '最近 7 天边缘可达率');
+        figure.title = L('Availability over the last 7 days', '最近 7 天在线率');
         title.insertBefore(figure, title.lastElementChild);
       }
     }

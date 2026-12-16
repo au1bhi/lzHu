@@ -319,6 +319,35 @@
   word-break: break-all;
 }
 
+.edge-summary {
+  margin: 0.25rem 0 0.85rem;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.1));
+  border-left: 3px solid var(--brass, #9a7b4f);
+  border-radius: 5px;
+  background: var(--bg, #fff);
+  font-size: 0.88rem;
+  line-height: 1.7;
+  color: var(--ink, #1c1917);
+}
+
+.edge-summary__title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brass, #9a7b4f);
+  margin-bottom: 0.35rem;
+}
+
+.edge-summary p {
+  margin: 0.35rem 0;
+}
+
+.edge-summary p:last-child {
+  margin-bottom: 0;
+}
+
 .edge-status {
   font-size: 0.85rem;
   color: var(--ink-soft, #57534e);
