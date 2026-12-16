@@ -100,7 +100,246 @@
     }
   };
 
-  // 3. CV AI Q&A Assistant (Workers AI)
+  // 3. Safe Markdown + LaTeX (KaTeX) Renderer & Invisible Turnstile
+  const escapeHtml = (s) =>
+    String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
+  const safeHref = (url) => {
+    const u = String(url || '').trim();
+    return /^(https?:\/\/|mailto:)/i.test(u) ? u : '#';
+  };
+
+  const renderInlineMd = (escaped) =>
+    escaped
+      .replace(/`([^`\n]+)`/g, '<code>$1</code>')
+      .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, url) => `<a href="${escapeHtml(safeHref(url))}" target="_blank" rel="noopener noreferrer">${label}</a>`)
+      .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\n]+)\*(?!\*)/g, '$1<em>$2</em>');
+
+  const markdownToHtml = (raw) => {
+    const codeBlocks = [];
+    const mathBlocks = [];
+    let src = String(raw || '').replace(/\r\n?/g, '\n');
+
+    src = src.replace(/```[^\n]*\n([\s\S]*?)```/g, (_, code) => {
+      const idx = codeBlocks.length;
+      codeBlocks.push(`<pre><code>${escapeHtml(code.replace(/\n$/, ''))}</code></pre>`);
+      return `\u0000CB${idx}\u0000`;
+    });
+
+    const stashMath = (m) => {
+      const idx = mathBlocks.length;
+      mathBlocks.push(escapeHtml(m));
+      return `\u0000MB${idx}\u0000`;
+    };
+    src = src
+      .replace(/\$\$[\s\S]*?\$\$/g, stashMath)
+      .replace(/\\\[[\s\S]*?\\\]/g, stashMath)
+      .replace(/\\\([\s\S]*?\\\)/g, stashMath)
+      .replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$/g, stashMath);
+
+    const lines = escapeHtml(src).split('\n');
+    const out = [];
+    let listTag = null;
+    const closeList = () => {
+      if (listTag) {
+        out.push(`</${listTag}>`);
+        listTag = null;
+      }
+    };
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) {
+        closeList();
+        continue;
+      }
+      if (/^\u0000CB\d+\u0000$/.test(trimmed)) {
+        closeList();
+        out.push(trimmed);
+        continue;
+      }
+      const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+      if (hMatch) {
+        closeList();
+        const level = Math.min(4, Math.max(3, hMatch[1].length + 1));
+        out.push(`<h${level}>${renderInlineMd(hMatch[2])}</h${level}>`);
+        continue;
+      }
+      const bqMatch = trimmed.match(/^&gt;\s?(.*)$/);
+      if (bqMatch) {
+        closeList();
+        out.push(`<blockquote><p>${renderInlineMd(bqMatch[1])}</p></blockquote>`);
+        continue;
+      }
+      const ulMatch = trimmed.match(/^[-*]\s+(.+)$/);
+      if (ulMatch) {
+        if (listTag !== 'ul') {
+          closeList();
+          listTag = 'ul';
+          out.push('<ul>');
+        }
+        out.push(`<li>${renderInlineMd(ulMatch[1])}</li>`);
+        continue;
+      }
+      const olMatch = trimmed.match(/^\d+\.\s+(.+)$/);
+      if (olMatch) {
+        if (listTag !== 'ol') {
+          closeList();
+          listTag = 'ol';
+          out.push('<ol>');
+        }
+        out.push(`<li>${renderInlineMd(olMatch[1])}</li>`);
+        continue;
+      }
+      closeList();
+      out.push(`<p>${renderInlineMd(trimmed)}</p>`);
+    }
+    closeList();
+
+    return out
+      .join('\n')
+      .replace(/\u0000CB(\d+)\u0000/g, (_, i) => codeBlocks[Number(i)] || '')
+      .replace(/\u0000MB(\d+)\u0000/g, (_, i) => mathBlocks[Number(i)] || '');
+  };
+
+  let katexReadyPromise = null;
+  const loadScript = (src) =>
+    new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.async = true;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error(`Failed to load ${src}`));
+      document.head.appendChild(s);
+    });
+
+  const ensureKatex = () => {
+    if (window.renderMathInElement) return Promise.resolve();
+    if (katexReadyPromise) return katexReadyPromise;
+    const base = 'https://cdn.jsdelivr.net/npm/katex@0.16.21/dist';
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = `${base}/katex.min.css`;
+    document.head.appendChild(link);
+    katexReadyPromise = loadScript(`${base}/katex.min.js`).then(() =>
+      loadScript(`${base}/contrib/auto-render.min.js`)
+    );
+    return katexReadyPromise;
+  };
+
+  const renderRichAnswer = async (el, text) => {
+    el.innerHTML = markdownToHtml(text);
+    if (/(\$|\\\(|\\\[)/.test(text)) {
+      try {
+        await ensureKatex();
+        if (window.renderMathInElement) {
+          window.renderMathInElement(el, {
+            delimiters: [
+              { left: '$$', right: '$$', display: true },
+              { left: '\\[', right: '\\]', display: true },
+              { left: '$', right: '$', display: false },
+              { left: '\\(', right: '\\)', display: false },
+            ],
+            throwOnError: false,
+          });
+        }
+      } catch (_) {}
+    }
+  };
+
+  let turnstileWidgetId = null;
+  let turnstileInitPromise = null;
+  let pendingResolve = null;
+  let pendingReject = null;
+  let turnstileUsed = false;
+
+  const ensureInvisibleTurnstile = () => {
+    if (!TURNSTILE_SITEKEY) return Promise.reject(new Error('Verification key missing.'));
+    if (turnstileWidgetId !== null) return Promise.resolve(turnstileWidgetId);
+    if (turnstileInitPromise) return turnstileInitPromise;
+
+    turnstileInitPromise = new Promise((resolve, reject) => {
+      const host = document.createElement('div');
+      host.setAttribute('aria-hidden', 'true');
+      host.style.cssText = 'position:fixed;width:0;height:0;overflow:hidden;pointer-events:none;opacity:0;';
+      document.body.appendChild(host);
+
+      window.__onTurnstileLoad = () => {
+        if (!window.turnstile) {
+          reject(new Error('Verification unavailable.'));
+          return;
+        }
+        turnstileWidgetId = window.turnstile.render(host, {
+          sitekey: TURNSTILE_SITEKEY,
+          execution: 'execute',
+          appearance: 'interaction-only',
+          callback: (token) => {
+            if (pendingResolve) {
+              const r = pendingResolve;
+              pendingResolve = null;
+              pendingReject = null;
+              r(token);
+            }
+          },
+          'error-callback': () => {
+            if (pendingReject) {
+              const rj = pendingReject;
+              pendingResolve = null;
+              pendingReject = null;
+              rj(new Error(L('Security check failed.', '安全校验未通过，请重试。')));
+            }
+          },
+          'expired-callback': () => {
+            turnstileUsed = true;
+          },
+        });
+        resolve(turnstileWidgetId);
+      };
+
+      const s = document.createElement('script');
+      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__onTurnstileLoad&render=explicit';
+      s.async = true;
+      s.defer = true;
+      s.onerror = () => reject(new Error(L('Verification script failed to load.', '安全校验加载失败。')));
+      document.head.appendChild(s);
+    });
+    return turnstileInitPromise;
+  };
+
+  const getTurnstileToken = async (action) => {
+    const id = await ensureInvisibleTurnstile();
+    if (turnstileUsed && window.turnstile) {
+      window.turnstile.reset(id);
+    }
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (pendingReject) {
+          pendingResolve = null;
+          pendingReject = null;
+          reject(new Error(L('Verification timed out.', '安全校验超时，请重试。')));
+        }
+      }, 12000);
+      pendingResolve = (t) => {
+        clearTimeout(timer);
+        turnstileUsed = true;
+        resolve(t);
+      };
+      pendingReject = (err) => {
+        clearTimeout(timer);
+        turnstileUsed = true;
+        reject(err);
+      };
+      window.turnstile.execute(id, { action });
+    });
+  };
+
+  // 4. CV Q&A Assistant
   const initCvAi = () => {
     const box = document.getElementById('cv-ai-box');
     if (!box) return;
@@ -108,6 +347,8 @@
     const input = box.querySelector('input[name="question"]');
     const btn = box.querySelector('button[type="submit"]');
     const ansEl = box.querySelector('.edge-answer');
+
+    form.addEventListener('focusin', () => ensureInvisibleTurnstile().catch(() => {}), { once: true });
 
     box.querySelectorAll('.edge-chip').forEach((chip) => {
       chip.addEventListener('click', () => {
@@ -124,14 +365,15 @@
       ansEl.hidden = false;
       ansEl.textContent = L('Checking the CV…', '正在翻看简历，稍等一下…');
       try {
+        const token = await getTurnstileToken('ask');
         const res = await fetch(`${API_BASE}/ask`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ question: q }),
+          body: JSON.stringify({ question: q, token }),
         });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        ansEl.textContent = data.answer || L('No response.', '暂无回答。');
+        await renderRichAnswer(ansEl, data.answer || L('No response.', '暂无回答。'));
       } catch (err) {
         ansEl.textContent = L(`Could not answer right now: ${err.message}`, `暂时没能回答：${err.message}`);
       } finally {
@@ -140,49 +382,23 @@
     });
   };
 
-  // 4. Turnstile-protected Contact Form (D1 messages)
+  // 5. Contact Form (Invisible Turnstile)
   const initContact = () => {
     const box = document.getElementById('cv-contact-box');
     if (!box) return;
     const form = box.querySelector('form');
-    const widgetHost = box.querySelector('.cf-turnstile-host');
     const statusEl = box.querySelector('.edge-status');
     const btn = box.querySelector('button[type="submit"]');
-    let widgetId = null;
-    let turnstileLoading = false;
 
-    const ensureTurnstile = () => {
-      if (!TURNSTILE_SITEKEY || !widgetHost || widgetId !== null || turnstileLoading) return;
-      turnstileLoading = true;
-      window.__onTurnstileLoad = () => {
-        if (window.turnstile && widgetId === null) {
-          widgetId = window.turnstile.render(widgetHost, {
-            sitekey: TURNSTILE_SITEKEY,
-            theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light',
-          });
-        }
-      };
-      const s = document.createElement('script');
-      s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=__onTurnstileLoad&render=explicit';
-      s.async = true;
-      s.defer = true;
-      document.head.appendChild(s);
-    };
-
-    form.addEventListener('focusin', ensureTurnstile, { once: true });
+    form.addEventListener('focusin', () => ensureInvisibleTurnstile().catch(() => {}), { once: true });
 
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      ensureTurnstile();
-      const token = window.turnstile && widgetId !== null ? window.turnstile.getResponse(widgetId) : '';
-      if (!token) {
-        statusEl.textContent = L('Please complete the verification check below first.', '请先完成下方的验证再发送。');
-        return;
-      }
       const fd = new FormData(form);
       btn.disabled = true;
       statusEl.textContent = L('Sending…', '正在发送…');
       try {
+        const token = await getTurnstileToken('contact');
         const res = await fetch(`${API_BASE}/contact`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -198,7 +414,6 @@
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
         statusEl.textContent = L('Message sent. Thanks for reaching out!', '留言已收到，感谢联系！');
         form.reset();
-        if (window.turnstile && widgetId !== null) window.turnstile.reset(widgetId);
       } catch (err) {
         statusEl.textContent = L(`Send failed: ${err.message}`, `发送失败：${err.message}`);
       } finally {

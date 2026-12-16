@@ -5,6 +5,13 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:4000",
 ]);
 
+const ALLOWED_TURNSTILE_HOSTS = new Set([
+  "au1bhi.com",
+  "www.au1bhi.com",
+  "localhost",
+  "127.0.0.1",
+]);
+
 const CF_HANDLE = "Au1Bhi";
 const CF_KV_KEY = "cf:Au1Bhi:v1";
 const STATUS_KV_KEY = "status:ip-data:v1";
@@ -23,7 +30,7 @@ Style & Humanizer Rules:
 - Sound like a plain-spoken, helpful friend or colleague talking in the third person ("他" / "胡力中" in Chinese; "he" / "Lizhong Hu" in English). Never speak in the first person ("我").
 - Start answering directly from the very first sentence. Never use filler openings ("好问题", "当然可以", "根据简历", "很高兴为您介绍", "Great question", "Based on his CV") or customer-service closings ("总而言之", "希望这能帮到您", "如有其他问题随时问我", "Hope this helps", "Feel free to ask").
 - Never use hype, empty praise, or AI clichés ("不仅……而且……", "彰显了", "至关重要", "赋能", "丰富的经验", "深厚的功底", "卓越的", "全面的能力", "solid foundation", "passionate", "demonstrates strong commitment"). Let the specific facts speak for themselves.
-- Write 1–2 short, natural paragraphs (2–4 sentences, ~80–160 words or Chinese characters) in plain prose. Do NOT output markdown (**bold**, # headings, or bullet lists unless the visitor explicitly asks to list items).
+- Write 1–2 short, natural paragraphs (2–4 sentences, ~80–160 words or Chinese characters). Clean Markdown (bold, inline code, or short bullet lists when listing multiple items) and LaTeX ($...$ / $$...$$ when explaining formulas or math metrics) are supported and rendered cleanly.
 - Keep exact proper nouns when replying in Chinese: 中科鑫睿（北京）技术有限公司、中央广播电视总台国际传媒港（CMG-IMP）、岐阜长良川体育场（Gifu Nagaragawa Stadium）、泉州信息工程学院、美国宾州滑石大学、e体+（ETIPlus）、码蹄集 NOI-Pre 题库。
 - Never invent facts, dates, or numbers. Preserve exact qualifiers (for instance, NoteLLM's 100% Recall@5, 97.1% citation match, and 339 ms mean retrieval latency come from a single baseline test of 7 synthetic documents and 34 fixed questions, not general-domain accuracy).
 - If asked about something not in the CV, say so plainly in one sentence without guessing or padding (e.g. "简历里没有提到这部分内容。" / "That isn't mentioned in his CV.").
@@ -51,13 +58,51 @@ Verified CV Facts:
 
 function corsHeaders(request) {
   const origin = request.headers.get("Origin") || "";
-  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://au1bhi.com";
-  return {
-    "Access-Control-Allow-Origin": allowOrigin,
+  const headers = {
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin",
   };
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers["Access-Control-Allow-Origin"] = origin;
+  }
+  return headers;
+}
+
+function isAllowedRequestOrigin(request) {
+  const origin = request.headers.get("Origin");
+  if (origin) return ALLOWED_ORIGINS.has(origin);
+  const referer = request.headers.get("Referer");
+  if (referer) {
+    try {
+      return ALLOWED_ORIGINS.has(new URL(referer).origin);
+    } catch {
+      return false;
+    }
+  }
+  return true;
+}
+
+async function verifyTurnstile(request, env, token) {
+  const t = String(token || "").trim();
+  if (!t) {
+    return { ok: false, status: 400, error: "Verification required." };
+  }
+  const form = new URLSearchParams();
+  form.set("secret", env.TURNSTILE_SECRET || "");
+  form.set("response", t);
+  const ip = request.headers.get("CF-Connecting-IP");
+  if (ip) form.set("remoteip", ip);
+
+  const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+    method: "POST",
+    body: form,
+  });
+  const verifyJson = await verifyRes.json();
+  if (!verifyJson.success || !ALLOWED_TURNSTILE_HOSTS.has(verifyJson.hostname || "")) {
+    return { ok: false, status: 403, error: "Verification failed." };
+  }
+  return { ok: true };
 }
 
 function jsonResponse(request, data, status = 200, extraHeaders = {}) {
@@ -194,6 +239,11 @@ async function handleAsk(request, env) {
   }
 
   const body = await request.json().catch(() => ({}));
+  const check = await verifyTurnstile(request, env, body.token);
+  if (!check.ok) {
+    return jsonResponse(request, { error: check.error }, check.status);
+  }
+
   const question = String(body.question || "").trim();
   if (!question || question.length > 300) {
     return jsonResponse(request, { error: "Question must be 1–300 characters." }, 400);
@@ -217,7 +267,7 @@ async function handleAsk(request, env) {
     try {
       const aiRes = await env.AI.run(model, payload);
       const raw = aiRes?.response || aiRes?.choices?.[0]?.message?.content || "";
-      const answer = String(raw).replace(/\*\*/g, "").trim();
+      const answer = String(raw).trim();
       if (answer) {
         return jsonResponse(request, { answer, model });
       }
@@ -234,28 +284,13 @@ async function handleContact(request, env) {
   const contact = String(body.contact || "").trim().slice(0, 120);
   const message = String(body.message || "").trim().slice(0, 1200);
   const lang = String(body.lang || "en").slice(0, 10);
-  const token = String(body.token || "");
 
   if (!name || !message) {
     return jsonResponse(request, { error: "Name and message are required." }, 400);
   }
-  if (!token) {
-    return jsonResponse(request, { error: "Turnstile verification required." }, 400);
-  }
-
-  const form = new URLSearchParams();
-  form.set("secret", env.TURNSTILE_SECRET || "");
-  form.set("response", token);
-  const ip = request.headers.get("CF-Connecting-IP");
-  if (ip) form.set("remoteip", ip);
-
-  const verifyRes = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    body: form,
-  });
-  const verifyJson = await verifyRes.json();
-  if (!verifyJson.success) {
-    return jsonResponse(request, { error: "Turnstile verification failed." }, 403);
+  const check = await verifyTurnstile(request, env, body.token);
+  if (!check.ok) {
+    return jsonResponse(request, { error: check.error }, check.status);
   }
 
   const colo = request.cf?.colo || "UNK";
@@ -365,6 +400,13 @@ export default {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
     const path = url.pathname;
+    if (
+      request.method === "POST" &&
+      (path === "/api/ask" || path === "/api/contact" || path === "/api/metrics/hit") &&
+      !isAllowedRequestOrigin(request)
+    ) {
+      return jsonResponse(request, { error: "Forbidden origin" }, 403);
+    }
 
     if (request.method === "GET" && path === "/api/edge") {
       const cf = request.cf || {};

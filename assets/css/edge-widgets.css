@@ -133,7 +133,80 @@
   font-size: 0.94rem;
   line-height: 1.65;
   color: var(--ink, #1c1917);
-  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
+.edge-answer > :first-child {
+  margin-top: 0;
+}
+
+.edge-answer > :last-child {
+  margin-bottom: 0;
+}
+
+.edge-answer p {
+  margin: 0.45rem 0;
+}
+
+.edge-answer h3,
+.edge-answer h4 {
+  margin: 0.85rem 0 0.35rem;
+  font-size: 0.98rem;
+  font-weight: 700;
+}
+
+.edge-answer ul,
+.edge-answer ol {
+  margin: 0.45rem 0;
+  padding-left: 1.35rem;
+}
+
+.edge-answer li {
+  margin: 0.2rem 0;
+}
+
+.edge-answer code {
+  padding: 0.1rem 0.35rem;
+  border-radius: 3px;
+  background: var(--bg, rgba(0, 0, 0, 0.05));
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.08));
+  font-size: 0.86em;
+}
+
+.edge-answer pre {
+  margin: 0.55rem 0;
+  padding: 0.65rem 0.8rem;
+  border-radius: 4px;
+  background: var(--bg, rgba(0, 0, 0, 0.05));
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.1));
+  overflow-x: auto;
+}
+
+.edge-answer pre code {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.edge-answer blockquote {
+  margin: 0.5rem 0;
+  padding-left: 0.8rem;
+  border-left: 2px solid var(--brass, #9a7b4f);
+  color: var(--ink-soft, #57534e);
+}
+
+.edge-answer a {
+  color: var(--brass, #9a7b4f);
+  text-decoration: underline;
+}
+
+.edge-answer .katex-display {
+  overflow-x: auto;
+  margin: 0.6rem 0;
+}
+
+.cf-turnstile-host:empty {
+  display: none;
 }
 
 .edge-status {
