@@ -9,6 +9,13 @@ const CF_HANDLE = "Au1Bhi";
 const CF_KV_KEY = "cf:Au1Bhi:v1";
 const STATUS_KV_KEY = "status:ip-data:v1";
 const STATUS_ORIGIN = "https://notellm.au1bhi.com/network-status/ip-data";
+const R2_MONTHLY_READ_CAP = 100000;
+const ALLOWED_R2_FILES = new Set([
+  "CACPC-1st.pdf",
+  "contest-54320-z.pdf",
+  "WorldQuant-Challenge-Gold-Certificate.pdf",
+  "泉信科创节-题目册.pdf",
+]);
 
 const CV_GROUNDING_PROMPT = `You are a concise, factual assistant on Lizhong Hu's (胡力中) personal website (au1bhi.com).
 Answer ONLY using the verified facts below. If asked something not in these facts, say so plainly without guessing. Reply in the same language as the user's question (Chinese or English). Keep answers under 180 words.
@@ -240,12 +247,102 @@ async function handleContact(request, env) {
   return jsonResponse(request, { ok: true });
 }
 
+function r2FallbackRedirect(key) {
+  return new Response(null, {
+    status: 302,
+    headers: {
+      Location: `https://au1bhi.com/files/${encodeURIComponent(key)}`,
+      "Cache-Control": "no-store",
+      "X-R2-Guard": "SHUTOFF-FALLBACK",
+    },
+  });
+}
+
+async function handleR2Files(request, env, ctx) {
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    return new Response("Method Not Allowed", { status: 405, headers: { Allow: "GET, HEAD" } });
+  }
+  const url = new URL(request.url);
+  let key;
+  try {
+    key = decodeURIComponent(url.pathname.slice(1));
+  } catch {
+    return new Response("Bad Request", { status: 400 });
+  }
+  if (!ALLOWED_R2_FILES.has(key)) {
+    return new Response("Not Found", { status: 404 });
+  }
+
+  const cacheReq = new Request(`https://files.au1bhi.com/${encodeURIComponent(key)}`, { method: "GET" });
+  const cachedRes = await caches.default.match(cacheReq);
+  if (cachedRes) {
+    const headers = new Headers(cachedRes.headers);
+    headers.set("X-R2-Guard", "EDGE-CACHE-HIT");
+    return new Response(request.method === "HEAD" ? null : cachedRes.body, {
+      status: cachedRes.status,
+      headers,
+    });
+  }
+
+  const month = new Date().toISOString().slice(0, 7);
+  const kvKey = `r2:reads:${month}`;
+  let reads = 0;
+  try {
+    reads = Number((await env.KV.get(kvKey)) || "0");
+  } catch {
+    return r2FallbackRedirect(key);
+  }
+  if (Number.isNaN(reads) || reads >= R2_MONTHLY_READ_CAP) {
+    return r2FallbackRedirect(key);
+  }
+
+  const obj = await env.FILES.get(key);
+  if (!obj) {
+    return r2FallbackRedirect(key);
+  }
+
+  ctx.waitUntil(env.KV.put(kvKey, String(reads + 1), { expirationTtl: 40 * 86400 }).catch(() => {}));
+
+  const headers = new Headers();
+  headers.set("Content-Type", obj.httpMetadata?.contentType || "application/pdf");
+  headers.set("Cache-Control", "public, max-age=2592000, immutable");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("X-R2-Guard", "OK");
+  headers.set("X-R2-Month-Reads", `${reads + 1}/${R2_MONTHLY_READ_CAP}`);
+  if (obj.httpEtag) headers.set("ETag", obj.httpEtag);
+  headers.set("Content-Length", String(obj.size));
+
+  const fullRes = new Response(obj.body, { status: 200, headers });
+  ctx.waitUntil(caches.default.put(cacheReq, fullRes.clone()).catch(() => {}));
+  if (request.method === "HEAD") {
+    return new Response(null, { status: 200, headers });
+  }
+  return fullRes;
+}
+
+async function handleR2GuardStatus(request, env) {
+  const month = new Date().toISOString().slice(0, 7);
+  const reads = Number((await env.KV.get(`r2:reads:${month}`).catch(() => "0")) || "0");
+  return jsonResponse(request, {
+    month,
+    r2_origin_reads: reads,
+    cap: R2_MONTHLY_READ_CAP,
+    free_tier_class_b: 10000000,
+    shutoff_active: reads >= R2_MONTHLY_READ_CAP,
+    fallback_origin: "https://au1bhi.com/files/",
+    allowed_files: [...ALLOWED_R2_FILES],
+  });
+}
+
 export default {
   async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.hostname === "files.au1bhi.com") {
+      return handleR2Files(request, env, ctx);
+    }
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: corsHeaders(request) });
     }
-    const url = new URL(request.url);
     const path = url.pathname;
 
     if (request.method === "GET" && path === "/api/edge") {
@@ -277,6 +374,9 @@ export default {
     }
     if (request.method === "POST" && path === "/api/contact") {
       return handleContact(request, env);
+    }
+    if (request.method === "GET" && path === "/api/r2-guard") {
+      return handleR2GuardStatus(request, env);
     }
     return jsonResponse(request, { error: "Not found" }, 404);
   },
