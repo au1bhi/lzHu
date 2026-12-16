@@ -487,13 +487,27 @@
       .catch((error) => console.warn('Codeforces snapshot unavailable:', error.message));
 
     try {
-      const [userInfo, ratingHistory, submissions] = await withTimeout(Promise.all([
-        fetchJson(api('user.info', `handles=${handle}`)),
-        fetchJson(api('user.rating', `handle=${handle}`)),
-        fetchJson(api('user.status', `handle=${handle}&from=1&count=${submissionLimit}`))
-      ]), 12000);
+      let user, ratingHistory, submissions;
+      try {
+        const edgeRes = await withTimeout(fetch('https://au1bhi.com/api/cf-stats'), 6000);
+        if (!edgeRes.ok) throw new Error(`Edge ${edgeRes.status}`);
+        const edgeData = await edgeRes.json();
+        if (!edgeData?.user || !Array.isArray(edgeData.submissions)) throw new Error('Invalid edge payload');
+        user = edgeData.user;
+        ratingHistory = edgeData.ratings || [];
+        submissions = edgeData.submissions;
+      } catch (_) {
+        const [userInfo, rHist, subs] = await withTimeout(Promise.all([
+          fetchJson(api('user.info', `handles=${handle}`)),
+          fetchJson(api('user.rating', `handle=${handle}`)),
+          fetchJson(api('user.status', `handle=${handle}&from=1&count=${submissionLimit}`))
+        ]), 12000);
+        user = userInfo[0];
+        ratingHistory = rHist;
+        submissions = subs;
+      }
       await document.fonts.ready;
-      present({ user: userInfo[0], rating: ratingHistory, submissions }, shown === null);
+      present({ user, rating: ratingHistory, submissions }, shown === null);
       shown = 'live';
       setStatus('ready', L(`Live data · updated ${new Date().toLocaleString()}`, `实时数据 · 更新于 ${new Date().toLocaleString('zh-CN')}`));
     } catch (error) {

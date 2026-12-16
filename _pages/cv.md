@@ -17,7 +17,7 @@ redirect_from:
 The complete profile covers education, research interests, projects, technical experience, contest awards, leadership and skills, in separate Chinese and English PDFs.
 
 <div class="download-grid">
-  <a class="download-card" href="{{ base_path }}/assets/pdf/full/Lizhong_Hu_CV_zh.pdf">
+  <a class="download-card" href="{{ base_path }}/assets/pdf/full/Lizhong_Hu_CV_zh.pdf" data-dl-key="dl:cv_zh">
     <span class="download-card__badge">PDF</span>
     <span class="download-card__body">
       <span class="download-card__title">中文完整介绍</span>
@@ -25,7 +25,7 @@ The complete profile covers education, research interests, projects, technical e
     </span>
     <span class="download-card__icon">{% include icon.html name="download" %}</span>
   </a>
-  <a class="download-card" href="{{ base_path }}/assets/pdf/full/Lizhong_Hu_CV_en.pdf">
+  <a class="download-card" href="{{ base_path }}/assets/pdf/full/Lizhong_Hu_CV_en.pdf" data-dl-key="dl:cv_en">
     <span class="download-card__badge">PDF</span>
     <span class="download-card__body">
       <span class="download-card__title">Complete Profile in English</span>
@@ -129,3 +129,45 @@ Software Engineering undergraduate in a Sino-American 4+0 dual-degree program (e
 * **Development Tools & Validation**: Codex, Claude Code, and Antigravity CLI; configure AGENTS.md / CLAUDE.md and shared Skills, decompose tasks, and coordinate subagent review. Validate changes with pytest, Ruff/type checks, Docker Compose, browser checks, and builds.
 
 {% include cv/contest-tools.md %}
+
+## Ask About My Background (Workers AI)
+
+<div id="cv-ai-box" class="edge-card">
+  <div class="edge-card__head">
+    <h3 class="edge-card__title">Interactive CV Assistant</h3>
+    <span class="edge-card__meta">Powered by Cloudflare Workers AI</span>
+  </div>
+  <form class="edge-form">
+    <div class="edge-presets">
+      <button type="button" class="edge-chip">Summarize the 20th Asian Games TOC work</button>
+      <button type="button" class="edge-chip">How does NoteLLM verify citations?</button>
+      <button type="button" class="edge-chip">What is his competitive programming background?</button>
+    </div>
+    <div class="edge-form__row">
+      <input class="edge-input" type="text" name="question" maxlength="300" placeholder="Ask a question grounded in Lizhong Hu's CV…" required>
+      <button class="edge-btn" type="submit">Ask</button>
+    </div>
+  </form>
+  <div class="edge-answer" hidden></div>
+</div>
+
+## Leave a Message (Turnstile + D1)
+
+<div id="cv-contact-box" class="edge-card">
+  <div class="edge-card__head">
+    <h3 class="edge-card__title">Direct Message</h3>
+    <span class="edge-card__meta">Protected by Cloudflare Turnstile · Stored in D1</span>
+  </div>
+  <form class="edge-form">
+    <div class="edge-form__grid2">
+      <input class="edge-input" type="text" name="name" maxlength="80" placeholder="Your name *" required>
+      <input class="edge-input" type="text" name="contact" maxlength="120" placeholder="Email or WeChat (optional)">
+    </div>
+    <textarea class="edge-textarea" name="message" maxlength="1200" placeholder="Message *" required></textarea>
+    <div class="cf-turnstile-host"></div>
+    <div class="edge-form__row">
+      <span class="edge-status" aria-live="polite"></span>
+      <button class="edge-btn" type="submit">Send Message</button>
+    </div>
+  </form>
+</div>

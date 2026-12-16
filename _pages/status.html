@@ -10,7 +10,7 @@ lead: "Live health of public apps, compute nodes, tunnels, CrowdSec defense, and
 ---
 
 <link rel="stylesheet" href="{{ '/assets/css/network-status.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-<div class="ns-page" id="network-status" data-endpoint="https://notellm.au1bhi.com/network-status/ip-data">
+<div class="ns-page" id="network-status" data-endpoint="https://au1bhi.com/api/status-proxy">
   <section class="ns-hero">
     <div id="ns-banner" class="ns-banner unknown" aria-live="polite">
       <span class="ns-orb" aria-hidden="true"><i></i></span>
@@ -31,6 +31,7 @@ lead: "Live health of public apps, compute nodes, tunnels, CrowdSec defense, and
     </div>
     <div class="ns-meta"><span id="ns-updated">Awaiting the first probe</span><span id="ns-next"></span><span id="ns-connection" role="status">Updating…</span><button id="ns-refresh" class="ns-button" type="button">{% include icon.html name="refresh" %} Refresh</button></div>
   </section>
+  <div id="cf-edge-trace" class="edge-card" aria-live="polite"></div>
   <div class="ns-section-top"><h2>Services, nodes &amp; defense</h2><span id="ns-overview-updated" class="ns-section-meta"></span></div>
   <div id="ns-matrix" class="ns-matrix" aria-live="polite"><p class="ns-empty">Loading live service checks…</p></div>
   <div id="ns-shield" class="ns-shield" hidden></div>

@@ -11,7 +11,7 @@ lead: "一站式查看公开站点、服务器节点、MCP 与隧道工具、Cro
 ---
 
 <link rel="stylesheet" href="{{ '/assets/css/network-status.css' | relative_url }}?v={{ site.time | date: '%s' }}">
-<div class="ns-page" id="network-status" data-endpoint="https://notellm.au1bhi.com/network-status/ip-data">
+<div class="ns-page" id="network-status" data-endpoint="https://au1bhi.com/api/status-proxy">
   <section class="ns-hero">
     <div id="ns-banner" class="ns-banner unknown" aria-live="polite">
       <span class="ns-orb" aria-hidden="true"><i></i></span>
@@ -32,6 +32,7 @@ lead: "一站式查看公开站点、服务器节点、MCP 与隧道工具、Cro
     </div>
     <div class="ns-meta"><span id="ns-updated">等待首次检测</span><span id="ns-next"></span><span id="ns-connection" role="status">更新中…</span><button id="ns-refresh" class="ns-button" type="button">{% include icon.html name="refresh" %} 刷新状态</button></div>
   </section>
+  <div id="cf-edge-trace" class="edge-card" aria-live="polite"></div>
   <div class="ns-section-top"><h2>服务、节点与安全总览</h2><span id="ns-overview-updated" class="ns-section-meta"></span></div>
   <div id="ns-matrix" class="ns-matrix" aria-live="polite"><p class="ns-empty">正在读取服务巡检结果…</p></div>
   <div id="ns-shield" class="ns-shield" hidden></div>

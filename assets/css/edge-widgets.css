@@ -1,0 +1,154 @@
+/* Restrained editorial styles for Cloudflare Edge widgets (matches site tokens). */
+.edge-card {
+  background: var(--bg-raised, #faf8f4);
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.12));
+  border-radius: 6px;
+  padding: 1.15rem 1.25rem;
+  margin: 1.25rem 0;
+  font-family: inherit;
+}
+
+.edge-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.65rem;
+}
+
+.edge-card__title {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink, #1c1917);
+}
+
+.edge-card__meta {
+  font-size: 0.85rem;
+  color: var(--ink-soft, #57534e);
+}
+
+.edge-trace-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.75rem 1rem;
+}
+
+.edge-trace-item span {
+  display: block;
+  font-size: 0.78rem;
+  color: var(--ink-soft, #57534e);
+}
+
+.edge-trace-item strong {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--ink, #1c1917);
+}
+
+.edge-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.edge-form__row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.6rem;
+}
+
+.edge-form__grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.65rem;
+}
+
+.edge-input,
+.edge-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.16));
+  border-radius: 4px;
+  background: var(--bg, #fff);
+  color: var(--ink, #1c1917);
+  font-family: inherit;
+  font-size: 0.92rem;
+}
+
+.edge-textarea {
+  min-height: 92px;
+  resize: vertical;
+}
+
+.edge-btn {
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--brass, #9a7b4f);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ink, #1c1917);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.edge-btn:hover:not(:disabled) {
+  background: var(--brass, #9a7b4f);
+  color: #fff;
+}
+
+.edge-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.edge-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.edge-chip {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--rule, rgba(0, 0, 0, 0.14));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-soft, #57534e);
+  font-family: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.edge-chip:hover {
+  border-color: var(--brass, #9a7b4f);
+  color: var(--ink, #1c1917);
+}
+
+.edge-answer {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule, rgba(0, 0, 0, 0.1));
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: var(--ink, #1c1917);
+  white-space: pre-wrap;
+}
+
+.edge-status {
+  font-size: 0.85rem;
+  color: var(--ink-soft, #57534e);
+}
+
+.site-footer__metrics {
+  margin-top: 0.35rem;
+  font-size: 0.82rem;
+  color: var(--ink-soft, #57534e);
+}
+
+@media (max-width: 600px) {
+  .edge-form__row {
+    grid-template-columns: 1fr;
+  }
+}
