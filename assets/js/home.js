@@ -339,4 +339,75 @@
       fromApi().then(paint).catch((error) => console.warn('Codeforces live rating unavailable:', error.message));
     }
   }
+
+  /* Opening curtain & diamond monogram intro (runs once per session on / and /zh/) */
+  (() => {
+    const root = document.documentElement;
+    const intro = document.getElementById('home-intro');
+    if (!intro) return;
+    if (!root.classList.contains('intro-active') || reducedMotion) {
+      root.classList.remove('intro-active');
+      intro.remove();
+      return;
+    }
+
+    const countEl = document.getElementById('home-intro-count');
+    const barEl = document.getElementById('home-intro-bar');
+    const countMs = 820;
+    const holdUntilMs = 920;
+    const startAt = performance.now();
+    let leaving = false;
+    let cleaned = false;
+
+    const cleanup = () => {
+      if (cleaned) return;
+      cleaned = true;
+      root.classList.remove('intro-active');
+      try { sessionStorage.setItem('lzhu_intro_seen', '1'); } catch (_) {}
+      intro.remove();
+      window.removeEventListener('keydown', onKey);
+    };
+
+    const dismiss = () => {
+      if (leaving) return;
+      leaving = true;
+      if (countEl) countEl.textContent = '100';
+      if (barEl) barEl.style.transform = 'scaleX(1)';
+      try { sessionStorage.setItem('lzhu_intro_seen', '1'); } catch (_) {}
+      root.style.overflow = '';
+      intro.classList.add('is-leaving');
+      intro.addEventListener('transitionend', (e) => {
+        if (e.target === intro) cleanup();
+      }, { once: true });
+      setTimeout(cleanup, 760);
+    };
+
+    const onKey = (e) => {
+      if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
+        dismiss();
+      }
+    };
+
+    intro.addEventListener('click', dismiss, { once: true });
+    window.addEventListener('keydown', onKey);
+
+    const tick = (now) => {
+      if (leaving) return;
+      const elapsed = now - startAt;
+      const p = Math.min(1, elapsed / countMs);
+      const eased = 1 - Math.pow(1 - p, 3);
+      if (countEl) countEl.textContent = String(Math.round(eased * 100)).padStart(2, '0');
+      if (barEl) barEl.style.transform = `scaleX(${eased.toFixed(4)})`;
+      if (elapsed >= holdUntilMs) {
+        dismiss();
+        return;
+      }
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+
+    // Hard safety fallback so the curtain can never block the page.
+    setTimeout(dismiss, 1800);
+    setTimeout(cleanup, 2500);
+  })();
 })();
